@@ -1,0 +1,600 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-10T01:03:00+07:00",
+  "title": "Design System: AI Drama Studio",
+  "extensions": {
+    "colorMeta": {
+      "signal-blue": {
+        "role": "primary",
+        "displayName": "Signal Blue",
+        "canonical": "oklch(66.3% 0.169 256)",
+        "tonalRamp": [
+          "oklch(16.0% 0.076 256)",
+          "oklch(27.0% 0.122 256)",
+          "oklch(38.0% 0.156 256)",
+          "oklch(50.0% 0.169 256)",
+          "oklch(62.0% 0.161 256)",
+          "oklch(74.0% 0.127 256)",
+          "oklch(85.0% 0.081 256)",
+          "oklch(94.0% 0.037 256)"
+        ]
+      },
+      "emphasis-blue": {
+        "role": "primary",
+        "displayName": "Emphasis Blue",
+        "canonical": "oklch(56.9% 0.202 260)",
+        "tonalRamp": [
+          "oklch(16.0% 0.091 260)",
+          "oklch(27.0% 0.146 260)",
+          "oklch(38.0% 0.186 260)",
+          "oklch(50.0% 0.202 260)",
+          "oklch(62.0% 0.192 260)",
+          "oklch(74.0% 0.152 260)",
+          "oklch(85.0% 0.097 260)",
+          "oklch(94.0% 0.044 260)"
+        ]
+      },
+      "emphasis-blue-hover": {
+        "role": "primary",
+        "displayName": "Emphasis Blue Hover",
+        "canonical": "oklch(64.6% 0.188 257)",
+        "tonalRamp": [
+          "oklch(16.0% 0.084 257)",
+          "oklch(27.0% 0.135 257)",
+          "oklch(38.0% 0.173 257)",
+          "oklch(50.0% 0.188 257)",
+          "oklch(62.0% 0.178 257)",
+          "oklch(74.0% 0.141 257)",
+          "oklch(85.0% 0.090 257)",
+          "oklch(94.0% 0.041 257)"
+        ]
+      },
+      "action-green": {
+        "role": "primary",
+        "displayName": "Action Green",
+        "canonical": "oklch(54.6% 0.147 146)",
+        "tonalRamp": [
+          "oklch(16.0% 0.066 146)",
+          "oklch(27.0% 0.106 146)",
+          "oklch(38.0% 0.136 146)",
+          "oklch(50.0% 0.147 146)",
+          "oklch(62.0% 0.140 146)",
+          "oklch(74.0% 0.111 146)",
+          "oklch(85.0% 0.071 146)",
+          "oklch(94.0% 0.032 146)"
+        ]
+      },
+      "action-green-hover": {
+        "role": "primary",
+        "displayName": "Action Green Hover",
+        "canonical": "oklch(62.2% 0.166 146)",
+        "tonalRamp": [
+          "oklch(16.0% 0.075 146)",
+          "oklch(27.0% 0.120 146)",
+          "oklch(38.0% 0.153 146)",
+          "oklch(50.0% 0.166 146)",
+          "oklch(62.0% 0.158 146)",
+          "oklch(74.0% 0.125 146)",
+          "oklch(85.0% 0.080 146)",
+          "oklch(94.0% 0.037 146)"
+        ]
+      },
+      "take-green": {
+        "role": "primary",
+        "displayName": "Take Green",
+        "canonical": "oklch(69.5% 0.181 146)",
+        "tonalRamp": [
+          "oklch(16.0% 0.081 146)",
+          "oklch(27.0% 0.130 146)",
+          "oklch(38.0% 0.166 146)",
+          "oklch(50.0% 0.181 146)",
+          "oklch(62.0% 0.172 146)",
+          "oklch(74.0% 0.136 146)",
+          "oklch(85.0% 0.087 146)",
+          "oklch(94.0% 0.040 146)"
+        ]
+      },
+      "tally-coral": {
+        "role": "secondary",
+        "displayName": "Tally Coral",
+        "canonical": "oklch(73.0% 0.150 34)",
+        "tonalRamp": [
+          "oklch(16.0% 0.068 34)",
+          "oklch(27.0% 0.108 34)",
+          "oklch(38.0% 0.138 34)",
+          "oklch(50.0% 0.150 34)",
+          "oklch(62.0% 0.143 34)",
+          "oklch(74.0% 0.113 34)",
+          "oklch(85.0% 0.072 34)",
+          "oklch(94.0% 0.033 34)"
+        ]
+      },
+      "lipsync-violet": {
+        "role": "tertiary",
+        "displayName": "Lip-Sync Violet",
+        "canonical": "oklch(68.8% 0.178 299)",
+        "tonalRamp": [
+          "oklch(16.0% 0.080 299)",
+          "oklch(27.0% 0.128 299)",
+          "oklch(38.0% 0.164 299)",
+          "oklch(50.0% 0.178 299)",
+          "oklch(62.0% 0.169 299)",
+          "oklch(74.0% 0.134 299)",
+          "oklch(85.0% 0.086 299)",
+          "oklch(94.0% 0.039 299)"
+        ]
+      },
+      "caution-amber": {
+        "role": "tertiary",
+        "displayName": "Caution Amber",
+        "canonical": "oklch(72.0% 0.140 80)",
+        "tonalRamp": [
+          "oklch(16.0% 0.063 80)",
+          "oklch(27.0% 0.101 80)",
+          "oklch(38.0% 0.129 80)",
+          "oklch(50.0% 0.140 80)",
+          "oklch(62.0% 0.133 80)",
+          "oklch(74.0% 0.105 80)",
+          "oklch(85.0% 0.067 80)",
+          "oklch(94.0% 0.031 80)"
+        ]
+      },
+      "alert-crimson": {
+        "role": "tertiary",
+        "displayName": "Alert Crimson",
+        "canonical": "oklch(66.5% 0.205 27)",
+        "tonalRamp": [
+          "oklch(16.0% 0.092 27)",
+          "oklch(27.0% 0.147 27)",
+          "oklch(38.0% 0.188 27)",
+          "oklch(50.0% 0.205 27)",
+          "oklch(62.0% 0.194 27)",
+          "oklch(74.0% 0.153 27)",
+          "oklch(85.0% 0.098 27)",
+          "oklch(94.0% 0.045 27)"
+        ]
+      },
+      "alert-crimson-fill": {
+        "role": "tertiary",
+        "displayName": "Alert Crimson Fill",
+        "canonical": "oklch(58.6% 0.201 27)",
+        "tonalRamp": [
+          "oklch(16.0% 0.090 27)",
+          "oklch(27.0% 0.145 27)",
+          "oklch(38.0% 0.185 27)",
+          "oklch(50.0% 0.201 27)",
+          "oklch(62.0% 0.191 27)",
+          "oklch(74.0% 0.151 27)",
+          "oklch(85.0% 0.097 27)",
+          "oklch(94.0% 0.044 27)"
+        ]
+      },
+      "obsidian-stage": {
+        "role": "neutral",
+        "displayName": "Obsidian Stage",
+        "canonical": "oklch(10.4% 0.019 248)",
+        "tonalRamp": [
+          "oklch(16.0% 0.009 248)",
+          "oklch(27.0% 0.014 248)",
+          "oklch(38.0% 0.018 248)",
+          "oklch(50.0% 0.019 248)",
+          "oklch(62.0% 0.018 248)",
+          "oklch(74.0% 0.015 248)",
+          "oklch(85.0% 0.009 248)",
+          "oklch(94.0% 0.004 248)"
+        ]
+      },
+      "slate-canvas": {
+        "role": "neutral",
+        "displayName": "Slate Canvas",
+        "canonical": "oklch(17.6% 0.014 258)",
+        "tonalRamp": [
+          "oklch(16.0% 0.006 258)",
+          "oklch(27.0% 0.010 258)",
+          "oklch(38.0% 0.013 258)",
+          "oklch(50.0% 0.014 258)",
+          "oklch(62.0% 0.013 258)",
+          "oklch(74.0% 0.011 258)",
+          "oklch(85.0% 0.007 258)",
+          "oklch(94.0% 0.003 258)"
+        ]
+      },
+      "console-panel": {
+        "role": "neutral",
+        "displayName": "Console Panel",
+        "canonical": "oklch(22.0% 0.018 256)",
+        "tonalRamp": [
+          "oklch(16.0% 0.008 256)",
+          "oklch(27.0% 0.013 256)",
+          "oklch(38.0% 0.017 256)",
+          "oklch(50.0% 0.018 256)",
+          "oklch(62.0% 0.017 256)",
+          "oklch(74.0% 0.014 256)",
+          "oklch(85.0% 0.009 256)",
+          "oklch(94.0% 0.004 256)"
+        ]
+      },
+      "overlay-deck": {
+        "role": "neutral",
+        "displayName": "Overlay Deck",
+        "canonical": "oklch(25.9% 0.017 260)",
+        "tonalRamp": [
+          "oklch(16.0% 0.008 260)",
+          "oklch(27.0% 0.012 260)",
+          "oklch(38.0% 0.015 260)",
+          "oklch(50.0% 0.017 260)",
+          "oklch(62.0% 0.016 260)",
+          "oklch(74.0% 0.013 260)",
+          "oklch(85.0% 0.008 260)",
+          "oklch(94.0% 0.004 260)"
+        ]
+      },
+      "control-surface": {
+        "role": "neutral",
+        "displayName": "Control Surface",
+        "canonical": "oklch(27.4% 0.018 252)",
+        "tonalRamp": [
+          "oklch(16.0% 0.008 252)",
+          "oklch(27.0% 0.013 252)",
+          "oklch(38.0% 0.016 252)",
+          "oklch(50.0% 0.018 252)",
+          "oklch(62.0% 0.017 252)",
+          "oklch(74.0% 0.013 252)",
+          "oklch(85.0% 0.009 252)",
+          "oklch(94.0% 0.004 252)"
+        ]
+      },
+      "control-surface-hover": {
+        "role": "neutral",
+        "displayName": "Control Surface Hover",
+        "canonical": "oklch(31.1% 0.022 259)",
+        "tonalRamp": [
+          "oklch(16.0% 0.010 259)",
+          "oklch(27.0% 0.016 259)",
+          "oklch(38.0% 0.020 259)",
+          "oklch(50.0% 0.022 259)",
+          "oklch(62.0% 0.021 259)",
+          "oklch(74.0% 0.017 259)",
+          "oklch(85.0% 0.011 259)",
+          "oklch(94.0% 0.005 259)"
+        ]
+      },
+      "hairline-muted": {
+        "role": "neutral",
+        "displayName": "Hairline Muted",
+        "canonical": "oklch(33.0% 0.015 252)",
+        "tonalRamp": [
+          "oklch(16.0% 0.007 252)",
+          "oklch(27.0% 0.011 252)",
+          "oklch(38.0% 0.014 252)",
+          "oklch(50.0% 0.015 252)",
+          "oklch(62.0% 0.014 252)",
+          "oklch(74.0% 0.011 252)",
+          "oklch(85.0% 0.007 252)",
+          "oklch(94.0% 0.003 252)"
+        ]
+      },
+      "console-border": {
+        "role": "neutral",
+        "displayName": "Console Border",
+        "canonical": "oklch(38.4% 0.018 255)",
+        "tonalRamp": [
+          "oklch(16.0% 0.008 255)",
+          "oklch(27.0% 0.013 255)",
+          "oklch(38.0% 0.016 255)",
+          "oklch(50.0% 0.018 255)",
+          "oklch(62.0% 0.017 255)",
+          "oklch(74.0% 0.013 255)",
+          "oklch(85.0% 0.009 255)",
+          "oklch(94.0% 0.004 255)"
+        ]
+      },
+      "console-border-hover": {
+        "role": "neutral",
+        "displayName": "Console Border Hover",
+        "canonical": "oklch(66.2% 0.018 251)",
+        "tonalRamp": [
+          "oklch(16.0% 0.008 251)",
+          "oklch(27.0% 0.013 251)",
+          "oklch(38.0% 0.017 251)",
+          "oklch(50.0% 0.018 251)",
+          "oklch(62.0% 0.017 251)",
+          "oklch(74.0% 0.014 251)",
+          "oklch(85.0% 0.009 251)",
+          "oklch(94.0% 0.004 251)"
+        ]
+      },
+      "studio-white": {
+        "role": "neutral",
+        "displayName": "Studio White",
+        "canonical": "oklch(97.0% 0.010 248)",
+        "tonalRamp": [
+          "oklch(16.0% 0.005 248)",
+          "oklch(27.0% 0.007 248)",
+          "oklch(38.0% 0.009 248)",
+          "oklch(50.0% 0.010 248)",
+          "oklch(62.0% 0.010 248)",
+          "oklch(74.0% 0.008 248)",
+          "oklch(85.0% 0.005 248)",
+          "oklch(94.0% 0.002 248)"
+        ]
+      },
+      "pure-white": {
+        "role": "neutral",
+        "displayName": "Pure White",
+        "canonical": "oklch(100.0% 0.000 0)",
+        "tonalRamp": [
+          "oklch(16.0% 0.000 0)",
+          "oklch(27.0% 0.000 0)",
+          "oklch(38.0% 0.000 0)",
+          "oklch(50.0% 0.000 0)",
+          "oklch(62.0% 0.000 0)",
+          "oklch(74.0% 0.000 0)",
+          "oklch(85.0% 0.000 0)",
+          "oklch(94.0% 0.000 0)"
+        ]
+      },
+      "cue-silver": {
+        "role": "neutral",
+        "displayName": "Cue Silver",
+        "canonical": "oklch(67.7% 0.016 255)",
+        "tonalRamp": [
+          "oklch(16.0% 0.007 255)",
+          "oklch(27.0% 0.011 255)",
+          "oklch(38.0% 0.014 255)",
+          "oklch(50.0% 0.016 255)",
+          "oklch(62.0% 0.015 255)",
+          "oklch(74.0% 0.012 255)",
+          "oklch(85.0% 0.007 255)",
+          "oklch(94.0% 0.003 255)"
+        ]
+      },
+      "dim-slate": {
+        "role": "neutral",
+        "displayName": "Dim Slate",
+        "canonical": "oklch(56.3% 0.020 256)",
+        "tonalRamp": [
+          "oklch(16.0% 0.009 256)",
+          "oklch(27.0% 0.014 256)",
+          "oklch(38.0% 0.018 256)",
+          "oklch(50.0% 0.020 256)",
+          "oklch(62.0% 0.019 256)",
+          "oklch(74.0% 0.015 256)",
+          "oklch(85.0% 0.009 256)",
+          "oklch(94.0% 0.004 256)"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "Dashboard studio heading and project repository links."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "Box headers, modal titles, episode row titles, and default input size."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Compact studio copy, Thai dialogue, agent chat messages, and button labels."
+      },
+      "mono": {
+        "displayName": "Mono",
+        "purpose": "@Tag identifiers, shot indices (#01), durations, model IDs, Global Style, and 3-part AI prompts."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Pill labels, counter badges, shot flag toggles, quick-prompt chips, and prompt sub-headers."
+      },
+      "micro": {
+        "displayName": "Micro",
+        "purpose": "Plan Direct / No Plan Scope status chips, DIALOGUE prefix, stage version badges, and drag hints."
+      }
+    },
+    "shadows": [
+      {
+        "name": "toolbar-sticky",
+        "value": "0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -2px rgba(0, 0, 0, 0.1)",
+        "purpose": "Separates the sticky episode production toolbar from scrolling shot rows."
+      },
+      {
+        "name": "toast-floating",
+        "value": "0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -4px rgba(0, 0, 0, 0.1)",
+        "purpose": "Lifts bottom-right confirmation and error toasts clear of studio panels."
+      },
+      {
+        "name": "modal-top-layer",
+        "value": "0 16px 48px rgba(1, 4, 9, 0.75)",
+        "purpose": "Anchors native top-layer <dialog:modal> surfaces above a blurred Obsidian Stage backdrop."
+      }
+    ],
+    "motion": [
+      {
+        "name": "transition-control",
+        "value": "150ms cubic-bezier(0.4, 0, 0.2, 1)",
+        "purpose": "Color and border state changes across buttons, tabs, inputs, and toggle chips."
+      },
+      {
+        "name": "transition-media-hover",
+        "value": "200ms cubic-bezier(0.4, 0, 0.2, 1)",
+        "purpose": "Subtle 1.02x scale preview on draggable 16:10 reference sheet imagery."
+      },
+      {
+        "name": "transition-progress",
+        "value": "150ms cubic-bezier(0.4, 0, 0.2, 1)",
+        "purpose": "Smooth width interpolation on episode completion progress bars."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "container-md",
+        "value": "448px"
+      },
+      {
+        "name": "container-lg",
+        "value": "512px"
+      },
+      {
+        "name": "sm",
+        "value": "640px"
+      },
+      {
+        "name": "md",
+        "value": "768px"
+      },
+      {
+        "name": "lg",
+        "value": "1024px"
+      },
+      {
+        "name": "xl",
+        "value": "1280px"
+      },
+      {
+        "name": "chat-rail",
+        "value": "410px"
+      },
+      {
+        "name": "container-max",
+        "value": "1440px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Commits high-intent studio actions such as creating a project, connecting ChatGPT OAuth, generating shot lists, or advancing a pipeline stage.",
+      "html": "<button type=\"button\" class=\"ds-btn-primary\">Generate Shot List</button>",
+      "css": ".ds-btn-primary { display: inline-flex; align-items: center; justify-content: center; gap: 6px; border-radius: 6px; border: 1px solid rgba(63, 185, 80, 0.4); background: var(--color-gh-success-btn, #238636); color: #ffffff; font-family: var(--font-sans, -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans Thai', 'Noto Sans', Helvetica, Arial, sans-serif); font-size: 12px; font-weight: 600; line-height: 16px; padding: 6px 12px; cursor: pointer; transition: background-color 150ms cubic-bezier(0.4, 0, 0.2, 1); }\n.ds-btn-primary:hover { background: var(--color-gh-success-btn-hover, #2ea043); }\n.ds-btn-primary:active { filter: brightness(0.95); }\n.ds-btn-primary:focus-visible { outline: 2px solid var(--color-gh-success, #3fb950); outline-offset: 2px; }"
+    },
+    {
+      "name": "Secondary Button",
+      "kind": "button",
+      "refersTo": "button-secondary",
+      "description": "Default studio utility trigger used for copying prompts, exporting voice scripts or SRT files, opening manual edits, and dismissing dialogs.",
+      "html": "<button type=\"button\" class=\"ds-btn-secondary\">Export Voice Script</button>",
+      "css": ".ds-btn-secondary { display: inline-flex; align-items: center; justify-content: center; gap: 6px; border-radius: 6px; border: 1px solid var(--color-gh-border, #3d444d); background: var(--color-gh-elevated, #212830); color: var(--color-gh-fg, #f0f6fc); font-family: var(--font-sans, -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans Thai', 'Noto Sans', Helvetica, Arial, sans-serif); font-size: 12px; font-weight: 500; line-height: 16px; padding: 6px 12px; cursor: pointer; transition: background-color 150ms cubic-bezier(0.4, 0, 0.2, 1), border-color 150ms cubic-bezier(0.4, 0, 0.2, 1); }\n.ds-btn-secondary:hover { background: #2a313c; border-color: #8b949e; }\n.ds-btn-secondary:active { background: var(--color-gh-overlay, #1f242c); }\n.ds-btn-secondary:focus-visible { outline: 2px solid var(--color-gh-accent, #4493f8); outline-offset: 2px; }"
+    },
+    {
+      "name": "Accent Button",
+      "kind": "button",
+      "refersTo": "button-accent",
+      "description": "Highlights ready batch actions and active navigation jumps such as generating a 4-shot 2x2 Contact Sheet or opening an Episode Studio.",
+      "html": "<button type=\"button\" class=\"ds-btn-accent\">รวม 4 ช็อตเป็น Contact Sheet (4/4)</button>",
+      "css": ".ds-btn-accent { display: inline-flex; align-items: center; justify-content: center; gap: 6px; border-radius: 6px; border: 1px solid rgba(68, 147, 248, 0.4); background: var(--color-gh-accent-emphasis, #1f6feb); color: #ffffff; font-family: var(--font-sans, -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans Thai', 'Noto Sans', Helvetica, Arial, sans-serif); font-size: 12px; font-weight: 600; line-height: 16px; padding: 6px 12px; cursor: pointer; transition: background-color 150ms cubic-bezier(0.4, 0, 0.2, 1); }\n.ds-btn-accent:hover { background: #388bfd; }\n.ds-btn-accent:active { filter: brightness(0.95); }\n.ds-btn-accent:focus-visible { outline: 2px solid var(--color-gh-accent, #4493f8); outline-offset: 2px; }"
+    },
+    {
+      "name": "Danger Button",
+      "kind": "button",
+      "refersTo": "button-danger",
+      "description": "Quiet-at-rest destructive control for deleting projects, episodes, assets, or shots; commits to solid crimson only on pointer hover.",
+      "html": "<button type=\"button\" class=\"ds-btn-danger\">ลบ</button>",
+      "css": ".ds-btn-danger { display: inline-flex; align-items: center; justify-content: center; gap: 6px; border-radius: 6px; border: 1px solid rgba(248, 81, 73, 0.4); background: var(--color-gh-elevated, #212830); color: var(--color-gh-danger, #f85149); font-family: var(--font-sans, -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans Thai', 'Noto Sans', Helvetica, Arial, sans-serif); font-size: 12px; font-weight: 500; line-height: 16px; padding: 6px 10px; cursor: pointer; transition: background-color 150ms cubic-bezier(0.4, 0, 0.2, 1), border-color 150ms cubic-bezier(0.4, 0, 0.2, 1), color 150ms cubic-bezier(0.4, 0, 0.2, 1); }\n.ds-btn-danger:hover { background: var(--color-gh-danger-emphasis, #da3633); border-color: var(--color-gh-danger, #f85149); color: #ffffff; }\n.ds-btn-danger:active { filter: brightness(0.92); }\n.ds-btn-danger:focus-visible { outline: 2px solid var(--color-gh-danger, #f85149); outline-offset: 2px; }"
+    },
+    {
+      "name": "Studio Text Input",
+      "kind": "input",
+      "refersTo": "input-default",
+      "description": "Recessed dark text field for Thai script metadata, English lighting overrides, @Tag names, and AI edit instructions.",
+      "html": "<label class=\"ds-input-wrap\"><span class=\"ds-input-label\">Scene Lighting Override</span><input type=\"text\" class=\"ds-input\" value=\"Rainy midnight neon reflections, warm 3200K key light\" placeholder=\"ค่าแสงเฉพาะตอน...\" /></label>",
+      "css": ".ds-input-wrap { display: block; font-family: var(--font-sans, -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans Thai', 'Noto Sans', Helvetica, Arial, sans-serif); }\n.ds-input-label { display: block; margin-bottom: 4px; font-size: 12px; font-weight: 500; color: var(--color-gh-fg, #f0f6fc); }\n.ds-input { width: 100%; border-radius: 6px; border: 1px solid var(--color-gh-border, #3d444d); background: var(--color-gh-canvas, #0d1117); color: var(--color-gh-fg, #f0f6fc); font-family: var(--font-mono, ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace); font-size: 12px; line-height: 18px; padding: 6px 10px; transition: border-color 150ms cubic-bezier(0.4, 0, 0.2, 1); }\n.ds-input::placeholder { color: var(--color-gh-fg-subtle, #6e7681); }\n.ds-input:hover { border-color: #6e7681; }\n.ds-input:focus { border-color: var(--color-gh-accent, #4493f8); outline: 2px solid rgba(68, 147, 248, 0.4); outline-offset: 0; }"
+    },
+    {
+      "name": "Studio Navigation Bar",
+      "kind": "nav",
+      "refersTo": "nav-bar",
+      "description": "Obsidian Stage header chrome pairing the repository breadcrumb and ChatGPT OAuth status bar with a Tally Coral UnderlineNav project tab strip.",
+      "html": "<header class=\"ds-navbar\"><div class=\"ds-navbar-top\"><div class=\"ds-breadcrumb\"><a href=\"#\" class=\"ds-brand\"><svg class=\"ds-brand-icon\" viewBox=\"0 0 16 16\" fill=\"currentColor\" aria-hidden=\"true\"><path d=\"M0 3.75C0 2.784.784 2 1.75 2h12.5c.966 0 1.75.784 1.75 1.75v8.5A1.75 1.75 0 0 1 14.25 14H1.75A1.75 1.75 0 0 1 0 12.25Zm1.75-.25a.25.25 0 0 0-.25.25v8.5c0 .138.112.25.25.25h12.5a.25.25 0 0 0 .25-.25v-8.5a.25.25 0 0 0-.25-.25Zm4.5 2.75a.75.75 0 0 1 1.15-.633l3.5 2.25a.75.75 0 0 1 0 1.266l-3.5 2.25A.75.75 0 0 1 6.25 10.75Z\"/></svg><span>AI Drama Studio</span></a><span class=\"ds-slash\">/</span><a href=\"#\" class=\"ds-crumb-link\">เงาเวลา Midnight</a><span class=\"ds-slash\">/</span><span class=\"ds-ep-crumb\">EP 1</span></div><div class=\"ds-auth-pill\"><span class=\"ds-dot-green\"></span><span class=\"ds-auth-name\">ChatGPT</span><span class=\"ds-plan-badge\">Plan Direct</span></div></div><nav class=\"ds-underline-nav\" aria-label=\"Project Navigation\"><a href=\"#\" class=\"ds-nav-tab\"><span>Episodes</span><span class=\"ds-nav-counter\">3</span></a><a href=\"#\" class=\"ds-nav-tab\"><span>Asset Bible</span><span class=\"ds-nav-counter\">6</span></a><a href=\"#\" class=\"ds-nav-tab is-active\" aria-current=\"page\"><span>Studio EP 1</span></a></nav></header>",
+      "css": ".ds-navbar { background: var(--color-gh-canvas-inset, #010409); border-bottom: 1px solid var(--color-gh-border, #3d444d); color: var(--color-gh-fg, #f0f6fc); font-family: var(--font-sans, -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans Thai', 'Noto Sans', Helvetica, Arial, sans-serif); }\n.ds-navbar-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 16px; }\n.ds-breadcrumb { display: flex; align-items: center; gap: 6px; font-size: 14px; }\n.ds-brand, .ds-crumb-link { display: inline-flex; align-items: center; gap: 8px; border-radius: 6px; padding: 4px 6px; font-weight: 600; color: var(--color-gh-fg, #f0f6fc); text-decoration: none; transition: background-color 150ms cubic-bezier(0.4, 0, 0.2, 1), color 150ms cubic-bezier(0.4, 0, 0.2, 1); }\n.ds-brand:hover { background: var(--color-gh-elevated, #212830); }\n.ds-crumb-link:hover { background: var(--color-gh-elevated, #212830); color: var(--color-gh-accent, #4493f8); }\n.ds-brand:focus-visible, .ds-crumb-link:focus-visible, .ds-nav-tab:focus-visible { outline: 2px solid var(--color-gh-accent, #4493f8); outline-offset: -2px; }\n.ds-brand-icon { width: 18px; height: 18px; color: var(--color-gh-fg, #f0f6fc); }\n.ds-slash { color: var(--color-gh-fg-subtle, #6e7681); }\n.ds-ep-crumb { font-family: var(--font-mono, monospace); font-size: 12px; font-weight: 600; color: var(--color-gh-fg-muted, #9198a1); }\n.ds-auth-pill { display: inline-flex; align-items: center; gap: 6px; border-radius: 9999px; border: 1px solid rgba(63, 185, 80, 0.4); background: rgba(35, 134, 54, 0.15); padding: 4px 10px; font-size: 12px; }\n.ds-dot-green { width: 8px; height: 8px; border-radius: 9999px; background: var(--color-gh-success, #3fb950); }\n.ds-auth-name { font-weight: 500; color: var(--color-gh-success, #3fb950); }\n.ds-plan-badge { border-radius: 4px; background: rgba(63, 185, 80, 0.2); padding: 2px 6px; font-family: var(--font-mono, monospace); font-size: 10px; font-weight: 600; color: var(--color-gh-success, #3fb950); }\n.ds-underline-nav { display: flex; align-items: center; gap: 4px; border-top: 1px solid var(--color-gh-border-muted, #30363d); padding: 0 16px; }\n.ds-nav-tab { position: relative; display: inline-flex; align-items: center; gap: 6px; padding: 8px 12px; font-size: 12px; font-weight: 500; color: var(--color-gh-fg-muted, #9198a1); text-decoration: none; transition: color 150ms cubic-bezier(0.4, 0, 0.2, 1); }\n.ds-nav-tab:hover { color: var(--color-gh-fg, #f0f6fc); }\n.ds-nav-tab.is-active { font-weight: 600; color: var(--color-gh-fg, #f0f6fc); }\n.ds-nav-tab.is-active::after { content: ''; position: absolute; right: 0; bottom: 0; left: 0; height: 2px; background: var(--color-gh-tab-active, #f78166); }\n.ds-nav-counter { display: inline-flex; min-width: 20px; align-items: center; justify-content: center; border-radius: 9999px; background: var(--color-gh-border-muted, #30363d); padding: 2px 6px; font-size: 11px; font-weight: 500; color: var(--color-gh-fg, #f0f6fc); }"
+    },
+    {
+      "name": "Semantic Chips & Shot Flags",
+      "kind": "chip",
+      "refersTo": "chip-label",
+      "description": "Color-locked pill tokens for @Asset types (@Character, @Outfit, @Prop, @Location), Extend and Lip-Sync shot flags, neutral labels, and numerical counters.",
+      "html": "<div class=\"ds-chip-row\"><button type=\"button\" class=\"ds-tag-char\">@Kin</button><button type=\"button\" class=\"ds-tag-outfit\">@Kin:Suit</button><button type=\"button\" class=\"ds-tag-prop\">@Prop_VelvetWatchBox</button><button type=\"button\" class=\"ds-tag-loc\">@BG_WatchStore</button><button type=\"button\" class=\"ds-flag-extend\">Extend</button><button type=\"button\" class=\"ds-flag-lipsync\">Lip-Sync</button><span class=\"ds-label\">Close-Up</span><span class=\"ds-counter\">12</span></div>",
+      "css": ".ds-chip-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-family: var(--font-sans, -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans Thai', 'Noto Sans', Helvetica, Arial, sans-serif); }\n.ds-tag-char, .ds-tag-outfit, .ds-tag-prop, .ds-tag-loc { border-radius: 6px; padding: 2px 8px; font-family: var(--font-mono, monospace); font-size: 12px; font-weight: 600; cursor: pointer; transition: opacity 150ms cubic-bezier(0.4, 0, 0.2, 1); }\n.ds-tag-char:hover, .ds-tag-outfit:hover, .ds-tag-prop:hover, .ds-tag-loc:hover { opacity: 0.85; }\n.ds-tag-char { border: 1px solid rgba(68, 147, 248, 0.4); background: rgba(31, 111, 235, 0.15); color: var(--color-gh-accent, #4493f8); }\n.ds-tag-outfit { border: 1px solid rgba(171, 125, 248, 0.4); background: rgba(171, 125, 248, 0.15); color: var(--color-gh-done, #ab7df8); }\n.ds-tag-prop { border: 1px solid rgba(210, 153, 34, 0.4); background: rgba(158, 106, 3, 0.2); color: #e3b341; }\n.ds-tag-loc { border: 1px solid rgba(63, 185, 80, 0.4); background: rgba(35, 134, 54, 0.15); color: var(--color-gh-success, #3fb950); }\n.ds-flag-extend { border-radius: 9999px; border: 1px solid rgba(68, 147, 248, 0.5); background: rgba(31, 111, 235, 0.2); color: var(--color-gh-accent, #4493f8); padding: 2px 8px; font-size: 11px; font-weight: 500; cursor: pointer; transition: filter 150ms cubic-bezier(0.4, 0, 0.2, 1); }\n.ds-flag-lipsync { border-radius: 9999px; border: 1px solid rgba(171, 125, 248, 0.5); background: rgba(171, 125, 248, 0.2); color: var(--color-gh-done, #ab7df8); padding: 2px 8px; font-size: 11px; font-weight: 500; cursor: pointer; transition: filter 150ms cubic-bezier(0.4, 0, 0.2, 1); }\n.ds-flag-extend:hover, .ds-flag-lipsync:hover { filter: brightness(1.12); }\n.ds-tag-char:focus-visible, .ds-tag-outfit:focus-visible, .ds-tag-prop:focus-visible, .ds-tag-loc:focus-visible, .ds-flag-extend:focus-visible, .ds-flag-lipsync:focus-visible { outline: 2px solid var(--color-gh-accent, #4493f8); outline-offset: 2px; }\n.ds-label { display: inline-flex; align-items: center; border-radius: 9999px; border: 1px solid var(--color-gh-border, #3d444d); background: var(--color-gh-elevated, #212830); color: var(--color-gh-fg-muted, #9198a1); padding: 2px 8px; font-size: 11px; font-weight: 500; }\n.ds-counter { display: inline-flex; min-width: 20px; align-items: center; justify-content: center; border-radius: 9999px; background: var(--color-gh-border-muted, #30363d); color: var(--color-gh-fg, #f0f6fc); padding: 2px 6px; font-size: 11px; font-weight: 500; }"
+    },
+    {
+      "name": "Asset Bible Card",
+      "kind": "card",
+      "refersTo": "card-box",
+      "description": "Flat Console Panel card pairing a draggable 16:10 reference surface with color-locked @Tag copying, parent character link, and visual prompt spec.",
+      "html": "<article class=\"ds-asset-card\"><div class=\"ds-asset-media\" title=\"ลากรูปนี้ไปวางใน Google Flow ได้ทันที\"><svg class=\"ds-asset-wireframe\" viewBox=\"0 0 320 200\" fill=\"none\" aria-hidden=\"true\"><rect x=\"24\" y=\"24\" width=\"76\" height=\"152\" rx=\"6\" stroke=\"#30363d\" stroke-width=\"1.5\"/><circle cx=\"62\" cy=\"68\" r=\"16\" stroke=\"#4493f8\" stroke-width=\"1.5\"/><path d=\"M38 144c0-18 11-28 24-28s24 10 24 28\" stroke=\"#4493f8\" stroke-width=\"1.5\"/><rect x=\"122\" y=\"24\" width=\"76\" height=\"152\" rx=\"6\" stroke=\"#30363d\" stroke-width=\"1.5\"/><circle cx=\"160\" cy=\"68\" r=\"16\" stroke=\"#ab7df8\" stroke-width=\"1.5\"/><path d=\"M136 144c0-18 11-28 24-28s24 10 24 28\" stroke=\"#ab7df8\" stroke-width=\"1.5\"/><rect x=\"220\" y=\"24\" width=\"76\" height=\"152\" rx=\"6\" stroke=\"#30363d\" stroke-width=\"1.5\"/><circle cx=\"258\" cy=\"68\" r=\"16\" stroke=\"#6e7681\" stroke-width=\"1.5\"/><path d=\"M234 144c0-18 11-28 24-28s24 10 24 28\" stroke=\"#6e7681\" stroke-width=\"1.5\"/></svg><span class=\"ds-drag-hint\">Drag → Flow</span></div><div class=\"ds-asset-body\"><div class=\"ds-asset-top\"><div class=\"ds-asset-tags\"><button type=\"button\" class=\"ds-tag-outfit\">@Kin:Suit</button><span class=\"ds-type-pill\">Outfit</span></div><span class=\"ds-parent-link\">↳ @Kin</span></div><p class=\"ds-asset-desc\">Charcoal tailored wool blazer over crisp black silk shirt, matte silver chronograph watch on left wrist.</p><div class=\"ds-asset-actions\"><button type=\"button\" class=\"ds-card-btn\">แก้ไข</button><button type=\"button\" class=\"ds-card-btn-del\">ลบ</button></div></div></article>",
+      "css": ".ds-asset-card { display: flex; flex-direction: column; overflow: hidden; max-width: 340px; border-radius: 6px; border: 1px solid var(--color-gh-border, #3d444d); background: var(--color-gh-subtle, #151b23); color: var(--color-gh-fg, #f0f6fc); font-family: var(--font-sans, -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans Thai', 'Noto Sans', Helvetica, Arial, sans-serif); transition: border-color 150ms cubic-bezier(0.4, 0, 0.2, 1); }\n.ds-asset-card:hover { border-color: #6e7681; }\n.ds-asset-media { position: relative; aspect-ratio: 16 / 10; overflow: hidden; border-bottom: 1px solid var(--color-gh-border, #3d444d); background: var(--color-gh-canvas-inset, #010409); cursor: grab; }\n.ds-asset-wireframe { width: 100%; height: 100%; transition: transform 200ms cubic-bezier(0.4, 0, 0.2, 1); }\n.ds-asset-media:hover .ds-asset-wireframe { transform: scale(1.02); }\n.ds-drag-hint { position: absolute; right: 8px; bottom: 8px; border-radius: 4px; border: 1px solid var(--color-gh-border, #3d444d); background: rgba(13, 17, 23, 0.9); padding: 2px 6px; font-size: 10px; font-weight: 500; color: var(--color-gh-fg, #f0f6fc); }\n.ds-asset-body { display: flex; flex-direction: column; gap: 8px; padding: 12px; }\n.ds-asset-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; }\n.ds-asset-tags { display: flex; align-items: center; gap: 6px; }\n.ds-tag-outfit { border-radius: 6px; border: 1px solid rgba(171, 125, 248, 0.4); background: rgba(171, 125, 248, 0.15); color: var(--color-gh-done, #ab7df8); padding: 2px 8px; font-family: var(--font-mono, monospace); font-size: 12px; font-weight: 600; cursor: pointer; }\n.ds-tag-outfit:hover { opacity: 0.85; }\n.ds-tag-outfit:focus-visible { outline: 2px solid var(--color-gh-accent, #4493f8); outline-offset: 2px; }\n.ds-type-pill { border-radius: 9999px; border: 1px solid var(--color-gh-border, #3d444d); background: var(--color-gh-elevated, #212830); color: var(--color-gh-fg-muted, #9198a1); padding: 2px 8px; font-size: 11px; font-weight: 500; }\n.ds-parent-link { font-family: var(--font-mono, monospace); font-size: 11px; color: var(--color-gh-fg-muted, #9198a1); }\n.ds-asset-desc { margin: 0; font-size: 12px; line-height: 1.625; color: rgba(240, 246, 252, 0.9); }\n.ds-asset-actions { display: flex; justify-content: flex-end; gap: 8px; border-top: 1px solid var(--color-gh-border-muted, #30363d); padding-top: 8px; }\n.ds-card-btn { border-radius: 6px; border: 1px solid var(--color-gh-border, #3d444d); background: var(--color-gh-elevated, #212830); color: var(--color-gh-fg, #f0f6fc); padding: 4px 10px; font-size: 12px; font-weight: 500; cursor: pointer; }\n.ds-card-btn:hover { background: #2a313c; border-color: #8b949e; }\n.ds-card-btn-del { border-radius: 6px; border: 1px solid rgba(248, 81, 73, 0.4); background: var(--color-gh-elevated, #212830); color: var(--color-gh-danger, #f85149); padding: 4px 10px; font-size: 12px; font-weight: 500; cursor: pointer; }\n.ds-card-btn-del:hover { background: var(--color-gh-danger-emphasis, #da3633); border-color: var(--color-gh-danger, #f85149); color: #ffffff; }"
+    },
+    {
+      "name": "Shot Row Workbench",
+      "kind": "custom",
+      "refersTo": "card-box",
+      "description": "Signature container-query studio card unifying shot order, Extend/Lip-Sync flags, Veo Safe-Rewrite, Thai dialogue, and 3-column Omni 1.2 / Veo / Audio copy cells.",
+      "html": "<article class=\"ds-shot-row\"><div class=\"ds-shot-header\"><div class=\"ds-shot-meta\"><label class=\"ds-grid-check\"><input type=\"checkbox\" checked /><span>#01</span></label><span class=\"ds-shot-pill\">Close-Up</span><span class=\"ds-shot-dur\">3s</span><button type=\"button\" class=\"ds-shot-lipsync\">Lip-Sync</button></div><div class=\"ds-shot-controls\"><span class=\"ds-status-pill\"><span class=\"ds-status-dot\"></span>Keyframe Done</span><button type=\"button\" class=\"ds-safe-btn\">Veo Safe-Rewrite</button></div></div><div class=\"ds-shot-body\"><div class=\"ds-dialogue-box\"><span class=\"ds-dialogue-tag\">DIALOGUE</span><span>นาฬิกาเรือนนี้... เธอขโมยมันไปใช่ไหม</span></div><div class=\"ds-prompt-grid\"><div class=\"ds-prompt-cell\"><div class=\"ds-prompt-top\"><span class=\"ds-prompt-name\">1. Image Prompt (Omni 1.2)</span><button type=\"button\" class=\"ds-copy-btn\">Copy</button></div><p class=\"ds-prompt-code\">Vertical 9:16, tight close-up of @Kin:Suit inside @BG_WatchStore, warm 3200K rim light.</p></div><div class=\"ds-prompt-cell\"><div class=\"ds-prompt-top\"><span class=\"ds-prompt-name\">2. Video Prompt (Veo)</span><button type=\"button\" class=\"ds-copy-btn\">Copy</button></div><p class=\"ds-prompt-code\">Slow push-in on @Kin as eyes narrow in quiet disbelief, subtle shallow depth of field.</p></div><div class=\"ds-prompt-cell\"><div class=\"ds-prompt-top\"><span class=\"ds-prompt-name\">3. Audio / Voice Cue</span><button type=\"button\" class=\"ds-copy-btn\">Copy</button></div><p class=\"ds-prompt-code ds-muted\">[low restrained confrontation] soft rain against storefront glass</p></div></div></div></article>",
+      "css": ".ds-shot-row { border-radius: 6px; border: 1px solid var(--color-gh-accent-emphasis, #1f6feb); box-shadow: 0 0 0 1px rgba(31, 111, 235, 0.6); background: var(--color-gh-subtle, #151b23); color: var(--color-gh-fg, #f0f6fc); font-family: var(--font-sans, -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans Thai', 'Noto Sans', Helvetica, Arial, sans-serif); }\n.ds-shot-header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; border-bottom: 1px solid var(--color-gh-border-muted, #30363d); padding: 8px 12px; }\n.ds-shot-meta, .ds-shot-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }\n.ds-grid-check { display: inline-flex; align-items: center; gap: 6px; border-radius: 4px; border: 1px solid var(--color-gh-border, #3d444d); background: var(--color-gh-canvas, #0d1117); padding: 2px 8px; font-family: var(--font-mono, monospace); font-size: 12px; font-weight: 700; }\n.ds-shot-pill, .ds-shot-dur { border-radius: 9999px; border: 1px solid var(--color-gh-border, #3d444d); padding: 2px 8px; font-size: 11px; }\n.ds-shot-pill { background: var(--color-gh-elevated, #212830); font-weight: 500; color: var(--color-gh-fg, #f0f6fc); }\n.ds-shot-dur { background: var(--color-gh-canvas, #0d1117); font-family: var(--font-mono, monospace); color: var(--color-gh-fg-muted, #9198a1); }\n.ds-shot-lipsync { border-radius: 9999px; border: 1px solid rgba(171, 125, 248, 0.5); background: rgba(171, 125, 248, 0.2); color: var(--color-gh-done, #ab7df8); padding: 2px 8px; font-size: 11px; font-weight: 500; cursor: pointer; }\n.ds-status-pill { display: inline-flex; align-items: center; gap: 6px; border-radius: 6px; border: 1px solid var(--color-gh-border, #3d444d); background: var(--color-gh-canvas, #0d1117); padding: 4px 8px; font-size: 12px; }\n.ds-status-dot { width: 8px; height: 8px; border-radius: 9999px; background: var(--color-gh-accent, #4493f8); }\n.ds-safe-btn { border-radius: 6px; border: 1px solid rgba(210, 153, 34, 0.4); background: var(--color-gh-elevated, #212830); color: var(--color-gh-attention, #d29922); padding: 4px 8px; font-size: 11px; font-weight: 500; cursor: pointer; transition: background-color 150ms, border-color 150ms; }\n.ds-safe-btn:hover { border-color: var(--color-gh-attention, #d29922); background: rgba(210, 153, 34, 0.15); }\n.ds-shot-body { display: flex; flex-direction: column; gap: 10px; padding: 12px; }\n.ds-dialogue-box { border-radius: 6px; border: 1px solid var(--color-gh-border-muted, #30363d); background: var(--color-gh-canvas, #0d1117); padding: 6px 10px; font-size: 12px; }\n.ds-dialogue-tag { margin-right: 6px; font-family: var(--font-mono, monospace); font-size: 10px; color: var(--color-gh-fg-muted, #9198a1); }\n.ds-prompt-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }\n@media (max-width: 560px) { .ds-prompt-grid { grid-template-columns: 1fr; } }\n.ds-prompt-cell { display: flex; flex-direction: column; border-radius: 6px; border: 1px solid var(--color-gh-border-muted, #30363d); background: var(--color-gh-canvas, #0d1117); padding: 8px; }\n.ds-prompt-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; }\n.ds-prompt-name { font-size: 11px; font-weight: 600; color: var(--color-gh-fg-muted, #9198a1); }\n.ds-copy-btn { border-radius: 6px; border: 1px solid var(--color-gh-border, #3d444d); background: var(--color-gh-elevated, #212830); color: var(--color-gh-fg, #f0f6fc); padding: 2px 8px; font-size: 11px; font-weight: 500; cursor: pointer; }\n.ds-copy-btn:hover { background: #2a313c; border-color: #8b949e; }\n.ds-copy-btn:focus-visible, .ds-safe-btn:focus-visible, .ds-shot-lipsync:focus-visible { outline: 2px solid var(--color-gh-accent, #4493f8); outline-offset: 2px; }\n.ds-prompt-code { margin: 0; font-family: var(--font-mono, monospace); font-size: 11px; line-height: 1.625; color: rgba(240, 246, 252, 0.9); }\n.ds-prompt-code.ds-muted { color: var(--color-gh-fg-muted, #9198a1); }"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Director's Control Room",
+    "overview": "AI Drama Studio pairs the disciplined legibility of GitHub Primer Dark with the effortless tempo of an Autonomous AI Director Console. Built both for solo creators starting from a one-sentence idea and for high-tempo half-screen sprints beside Google Flow, the interface prioritizes zero-friction conversation on the Dashboard, Project view, and Unified Episode Studio (`ช็อต & Prompt`, `บทละคร`, `ตัวละคร & พร็อพ`) powered by OpenAI's GPT-6.2 lineup (`gpt-6.2-sol`, `gpt-6.2-astra`, `gpt-6.1-terra`, `gpt-6-luna`).\n\nEvery visual accent behaves like a console tally light rather than ornament: green commits and signals completion, blue identifies interactive focus and continuity links, coral marks active navigation and tabs, violet isolates outfit, lip-sync cues, and autonomous AI creation signals, and amber flags key @Prop assets and Veo safety rewrites. The interface uses crisp inline vector SVG icons exclusively (zero Unicode emojis), whole-second durations, and a resizable, swappable, full-screen-capable AI ผู้กำกับ Chat rail docked across every primary studio tab.",
+    "keyCharacteristics": [
+      "Focused, utilitarian, high-signal density: Compact 12px–14px controls, whole-second timings, and crisp Octicon-inspired vector icons fit shot cards, 3-part prompts, and draggable references without decorative clutter.",
+      "GitHub Primer Dark foundation: Five stepped cool-graphite surfaces (#010409 through #212830) anchored by 1px borders (#30363d, #3d444d) keep the workspace immediately familiar and low-glare.",
+      "Console tally color semantics: Saturated colors appear strictly on state indicators, semantic asset tags, active tabs, and primary actions—never as decorative fills.",
+      "Effortless Director-First Workspace: Home inline composer, Project inline next-episode bar, and 3-tab Unified Episode Studio docked beside a continuous AI ผู้กำกับ Chat rail replace multi-step manual forms while keeping an optional 4-stage pipeline inspector.",
+      "Split-screen and flexible layout resilience: Container-query shot workbenches and a resizable (280–760px), swappable left/right, full-screen-capable AI Chat rail adapt from narrow half-screen panes up to full desktop widths."
+    ],
+    "rules": [
+      {
+        "name": "The Darkroom Signal Rule",
+        "body": "Saturated colors exist only as status tallies, semantic asset types, active location cues, or primary actions—never as decorative card backgrounds or gradient washes. Keep ≥85% of every viewport in the cool-graphite neutral stack so reference imagery and status signals read immediately.",
+        "section": "colors"
+      },
+      {
+        "name": "The Semantic Tag Lock Rule",
+        "body": "Asset and shot categories keep fixed color bindings everywhere in the studio: Signal Blue for @Character and Extend, Lip-Sync Violet for @Outfit and Lip-Sync, Caution Amber for @Prop, Veo Safe-Rewrite, and Video Done, Take Green for @Location and Completed, and Tally Coral exclusively for the user's current tab or pipeline stage.",
+        "section": "colors"
+      },
+      {
+        "name": "The Mono-Is-Machine Rule",
+        "body": "Anything copied into an AI model, dragged as an asset identifier, or parsed numerically (@Tag, #01, 3s, 9:16, model slug, Global Style, and Image/Video/Audio prompts) is set in monospace. Human-facing Thai UI labels, descriptions, and spoken dialogue stay in the proportional sans stack.",
+        "section": "typography"
+      },
+      {
+        "name": "The Split-Screen First Rule",
+        "body": "Every studio workflow must remain fully operable in a 600px-wide half-screen window without horizontal page overflow. Prefer single-row collapsible drawers, narrow-screen pane toggles, wrapping toolbars, and container queries over fixed multi-column chrome.",
+        "section": "layout"
+      },
+      {
+        "name": "The Flat-By-Default Rule",
+        "body": "Cards, shot rows, buttons, and inputs carry zero box-shadow at rest or on hover. Depth comes from stepped cool-graphite fills and 1px border contrast; shadows are reserved strictly for pinned bars, floating toasts, and top-layer modals.",
+        "section": "elevation"
+      },
+      {
+        "name": "The Dashed-Means-Empty Rule",
+        "body": "Reserve dashed 1px borders strictly for interactive dropzones, inline creation triggers, and empty/silent placeholders. Completed cards, active panels, and populated prompt cells always use solid 1px hairlines.",
+        "section": "shapes"
+      },
+      {
+        "name": "The One-Click Utility Rule",
+        "body": "Every recurring transfer step between AI Drama Studio and external tools (copying @Tag, copying Image/Video/Audio/Grid prompts, toggling Extend/Lip-Sync, dragging reference images) must execute in a single click or drag directly from its resting card—never hidden inside a nested submenu.",
+        "section": "components"
+      }
+    ],
+    "dos": [
+      "Do anchor every new screen on the 5-step Primer Dark neutral ladder (#010409, #0d1117, #151b23, #1f242c, #212830) with crisp 1px borders (#30363d / #3d444d).",
+      "Do preserve fixed semantic colors across every view: #4493f8 for @Character/Extend/focus, #ab7df8 for @Outfit/Lip-Sync, #d29922/#e3b341 for @Prop/Veo Safe-Rewrite/Video Done, #3fb950 for @Location/Completed, and #f78166 exclusively for active tabs and pipeline stages.",
+      "Do use crisp inline SVG icons (Icon.svelte) rather than Unicode emojis or symbol glyphs across studio controls.",
+      "Do set all machine identifiers, whole-second timings, tags, and English AI prompts in the monospace stack while keeping Thai UI copy and dialogue in the system sans + Noto Sans Thai stack.",
+      "Do test every interactive workflow at a narrow half-screen width (~600px) using container queries and wrapping toolbars so split-screen production alongside Google Flow never triggers horizontal scrolling.",
+      "Do keep cards, inputs, and buttons completely flat at rest and reserve shadows strictly for sticky bars, floating toasts, and top-layer <dialog> modals."
+    ],
+    "donts": [
+      "Don't introduce neon AI glows, rainbow gradients, translucent glassmorphism panels, or ambient drop shadows on resting studio cards.",
+      "Don't expand padding, hero banners, or oversized display typography in studio screens at the expense of visible shot rows and 3-part prompt cells in split-screen mode.",
+      "Don't swap semantic tag colors (for example, using violet for locations or coral for primary buttons) or use Tally Coral (#f78166) outside active navigation and stage indicators.",
+      "Don't use dashed borders on populated cards or primary buttons—reserve dashed strokes strictly for dropzones, inline creation triggers, and empty/silent states.",
+      "Don't hide copy buttons, draggable reference strips, or status toggles behind hover-only popovers or nested menus during shot production."
+    ]
+  }
+}

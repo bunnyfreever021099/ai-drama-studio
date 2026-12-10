@@ -1,0 +1,198 @@
+@import 'tailwindcss';
+
+@theme {
+	--color-gh-canvas: #0d1117;
+	--color-gh-canvas-inset: #010409;
+	--color-gh-subtle: #151b23;
+	--color-gh-overlay: #1f242c;
+	--color-gh-elevated: #212830;
+	--color-gh-border: #3d444d;
+	--color-gh-border-muted: #30363d;
+	--color-gh-fg: #f0f6fc;
+	--color-gh-fg-muted: #9198a1;
+	--color-gh-fg-subtle: #6e7681;
+	--color-gh-accent: #4493f8;
+	--color-gh-accent-emphasis: #1f6feb;
+	--color-gh-success: #3fb950;
+	--color-gh-success-btn: #238636;
+	--color-gh-success-btn-hover: #2ea043;
+	--color-gh-attention: #d29922;
+	--color-gh-danger: #f85149;
+	--color-gh-danger-emphasis: #da3633;
+	--color-gh-done: #ab7df8;
+	--color-gh-tab-active: #f78166;
+	--color-gh-fg-soft: #c9d1d9;
+	--color-gh-border-hover: #8b949e;
+	--color-gh-elevated-hover: #2a313c;
+	--color-gh-accent-hover: #388bfd;
+	--color-gh-accent-soft: #9cc7ff;
+	--color-gh-attention-soft: #e3b341;
+	--color-gh-done-soft: #d2bfff;
+	--color-gh-toast-danger-bg: #2d1214;
+	--color-gh-toast-danger-fg: #ffdcd7;
+	--color-gh-toast-success-bg: #0f2417;
+	--color-gh-toast-success-fg: #d2ffd9;
+	--font-sans: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans Thai', 'Noto Sans', Helvetica, Arial, sans-serif;
+	--font-mono: ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace;
+}
+
+:root {
+	color-scheme: dark;
+	accent-color: #4493f8;
+	--scrollbar-track: #0d1117;
+	--scrollbar-thumb: #3d444d;
+	scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
+}
+
+/* Quiet scrollbars: thin, and only shown while the pointer (or focus) is in
+   that scroll area, so a screen with several panes does not show a wall of bars. Kept in the base
+   layer so a utility class on one element can still override it. */
+@layer base {
+	* {
+		scrollbar-width: thin;
+		scrollbar-color: transparent transparent;
+	}
+	*:hover,
+	*:focus-within {
+		scrollbar-color: var(--scrollbar-thumb) transparent;
+	}
+}
+
+@supports not (scrollbar-color: auto) {
+	::-webkit-scrollbar {
+		width: 10px;
+		height: 10px;
+	}
+	::-webkit-scrollbar-track {
+		background: var(--scrollbar-track);
+	}
+	::-webkit-scrollbar-thumb {
+		background: var(--scrollbar-thumb);
+		border-radius: 6px;
+		border: 2px solid var(--scrollbar-track);
+	}
+}
+
+/* Native top-layer modal dialog handling (Modern Web Guidance) */
+dialog:modal {
+	overscroll-behavior: contain;
+	background-color: #151b23;
+	color: #f0f6fc;
+	border: 1px solid #3d444d;
+	border-radius: 8px;
+	box-shadow: 0 16px 48px rgba(1, 4, 9, 0.75);
+	padding: 0;
+}
+
+dialog::backdrop {
+	overflow: hidden;
+	overscroll-behavior: contain;
+	background: rgba(1, 4, 9, 0.75);
+	backdrop-filter: blur(2px);
+}
+
+/* GitHub Primer Reusable Surface & Control Primitives */
+@layer components {
+	.gh-box {
+		@apply rounded-md border border-gh-border bg-gh-subtle;
+	}
+
+	.gh-box-header {
+		@apply flex items-center justify-between gap-2 border-b border-gh-border bg-gh-subtle px-3 py-2.5;
+	}
+
+	.gh-input {
+		@apply w-full rounded-md border border-gh-border bg-gh-canvas px-2.5 py-1.5 text-sm text-gh-fg placeholder-gh-fg-subtle focus:border-gh-accent focus:outline-2 focus:outline-gh-accent/40;
+	}
+
+	.gh-select {
+		@apply rounded-md border border-gh-border bg-gh-canvas px-2.5 py-1.5 text-sm text-gh-fg focus:border-gh-accent focus:outline-2 focus:outline-gh-accent/40;
+	}
+
+	.gh-btn {
+		@apply inline-flex items-center justify-center gap-1.5 rounded-md border border-gh-border bg-gh-elevated px-3 py-1.5 text-xs font-medium text-gh-fg transition-colors hover:border-gh-border-hover hover:bg-gh-elevated-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gh-accent disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer;
+	}
+
+	.gh-btn-primary {
+		@apply inline-flex items-center justify-center gap-1.5 rounded-md border border-gh-success/40 bg-gh-success-btn px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-gh-success-btn-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gh-success disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer;
+	}
+
+	.gh-btn-accent {
+		@apply inline-flex items-center justify-center gap-1.5 rounded-md border border-gh-accent/40 bg-gh-accent-emphasis px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-gh-accent-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gh-accent disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer;
+	}
+
+	.gh-btn-danger {
+		@apply inline-flex items-center justify-center gap-1.5 rounded-md border border-gh-danger/40 bg-gh-elevated px-2.5 py-1.5 text-xs font-medium text-gh-danger transition-colors hover:border-gh-danger hover:bg-gh-danger-emphasis hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gh-danger disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer;
+	}
+
+	.gh-label {
+		@apply inline-flex items-center gap-1 rounded-full border border-gh-border bg-gh-elevated px-2 py-0.5 text-[11px] font-medium text-gh-fg-muted;
+	}
+
+	.gh-counter {
+		@apply inline-flex min-w-5 items-center justify-center rounded-full bg-gh-border-muted px-1.5 py-0.5 text-[11px] font-medium text-gh-fg;
+	}
+}
+
+/* Markdown written by the AI in chat replies. */
+@layer components {
+	.md {
+		@apply text-sm leading-relaxed text-gh-fg;
+	}
+	.md > * + * {
+		@apply mt-2.5;
+	}
+	.md h1,
+	.md h2,
+	.md h3,
+	.md h4 {
+		@apply mt-4 text-sm font-semibold text-gh-fg;
+	}
+	.md strong {
+		@apply font-semibold text-gh-fg;
+	}
+	.md em {
+		@apply text-gh-fg-soft;
+	}
+	.md a {
+		@apply text-gh-accent underline-offset-2 hover:underline;
+	}
+	.md ul {
+		@apply list-disc space-y-1 pl-5;
+	}
+	.md ol {
+		@apply list-decimal space-y-1 pl-5;
+	}
+	.md li > ul,
+	.md li > ol {
+		@apply mt-1;
+	}
+	.md code {
+		@apply rounded bg-gh-elevated px-1 py-0.5 font-mono text-[0.8125em] text-gh-fg-soft;
+	}
+	.md pre {
+		@apply overflow-x-auto rounded-md border border-gh-border-muted bg-gh-canvas-inset p-3;
+	}
+	.md pre code {
+		@apply bg-transparent p-0 text-xs;
+	}
+	.md blockquote {
+		@apply border-l-2 border-gh-border pl-3 text-gh-fg-muted;
+	}
+	.md hr {
+		@apply border-gh-border-muted;
+	}
+	.md table {
+		@apply block overflow-x-auto text-xs;
+	}
+	.md th,
+	.md td {
+		@apply border border-gh-border-muted px-2 py-1 text-left;
+	}
+	.md th {
+		@apply bg-gh-subtle font-semibold;
+	}
+	.md img {
+		@apply max-h-72 cursor-zoom-in rounded-md border border-gh-border-muted;
+	}
+}

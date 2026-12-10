@@ -1,0 +1,232 @@
+import { describe, expect, it, beforeEach, afterEach } from 'vitest';
+import { createDatabase, saveOAuthTokens } from '#lib/server/db.js';
+import { callResponsesStructured, extractStructuredJson, rewriteSingleShot } from '#lib/server/openai.js';
+import { resolveAssetDescriptions } from '#lib/server/prompts.js';
+
+const TEST_SCHEMA = {
+	type: 'json_schema',
+	name: 'test_shots',
+	strict: true,
+	schema: {
+		type: 'object',
+		properties: { shots: { type: 'array', items: { type: 'object' } } },
+		required: ['shots'],
+		additionalProperties: false
+	}
+};
+
+describe('OpenAI Responses API & Prompt Builder', () => {
+	/** @type {import('better-sqlite3').Database} */
+	let db;
+
+	beforeEach(() => {
+		db = createDatabase(':memory:');
+		saveOAuthTokens(db, {
+			access_token: 'oauth_bearer_tok',
+			refresh_token: 'ref_tok',
+			expires_at: Math.floor(Date.now() / 1000) + 3600,
+			has_plan_scope: 1
+		});
+	});
+
+	afterEach(() => {
+		db.close();
+	});
+
+	it('merges parent character visual_desc and voice_desc into selected outfit assets', () => {
+		const parentChar = {
+			id: 1,
+			asset_type: 'character',
+			parent_asset_id: null,
+			tag_name: '@Kin',
+			visual_desc: 'Thai male lead, late 20s, subtle eyebrow scar',
+			voice_desc: 'Calm deep baritone'
+		};
+		const outfit = {
+			id: 2,
+			asset_type: 'outfit',
+			parent_asset_id: 1,
+			tag_name: '@Kin:Suit',
+			visual_desc: 'Charcoal wool three-piece suit',
+			voice_desc: null
+		};
+		const location = {
+			id: 3,
+			asset_type: 'location',
+			parent_asset_id: null,
+			tag_name: '@BG_WatchStore',
+			visual_desc: 'Moody luxury watch shop at night',
+			voice_desc: null
+		};
+
+		const { resolved, formattedBible } = resolveAssetDescriptions(
+			[outfit, location],
+			[parentChar, outfit, location]
+		);
+
+		expect(resolved[0].combined_visual_desc).toBe(
+			'Thai male lead, late 20s, subtle eyebrow scar; wearing Charcoal wool three-piece suit'
+		);
+		expect(resolved[0].resolved_voice_desc).toBe('Calm deep baritone');
+		expect(formattedBible).toContain('@Kin:Suit [outfit]');
+		expect(formattedBible).toContain('Parent Character: @Kin');
+	});
+
+	it('extracts structured JSON from output_text or raw output messages and throws on refusal', () => {
+		expect(extractStructuredJson({ output_text: '{"ok":true}' })).toEqual({ ok: true });
+		expect(
+			extractStructuredJson({
+				output: [
+					{
+						type: 'message',
+						content: [{ type: 'output_text', text: '{"shots":[]}' }]
+					}
+				]
+			})
+		).toEqual({ shots: [] });
+
+		expect(() =>
+			extractStructuredJson({
+				output: [
+					{
+						type: 'message',
+						content: [{ type: 'refusal', refusal: 'Unsafe content' }]
+					}
+				]
+			})
+		).toThrow(/Model refused request/);
+	});
+
+	it('calls POST https://api.openai.com/v1/responses with store=false and strict text.format', async () => {
+		let capturedRequest = null;
+		const mockFetch = async (url, init) => {
+			capturedRequest = {
+				url: String(url),
+				method: init.method,
+				headers: Object.fromEntries(new Headers(init.headers).entries()),
+				body: JSON.parse(init.body)
+			};
+
+			return new Response(
+				JSON.stringify({
+					id: 'resp_test_1',
+					object: 'response',
+					model: 'gpt-4.1',
+					status: 'completed',
+					output: [
+						{
+							id: 'msg_1',
+							type: 'message',
+							status: 'completed',
+							role: 'assistant',
+							content: [
+								{
+									type: 'output_text',
+									text: JSON.stringify({
+										shots: [
+											{
+												shot_order: 1,
+												shot_size: 'Close-Up',
+												used_tags: ['@Kin:Suit'],
+												is_extend: true, // Should be sanitized to false for shot 1
+												is_lipsync: true,
+												dialogue: 'คิน: หยุดเดี๋ยวนี้!',
+												image_prompt: 'Close up of Kin',
+												video_prompt: 'Tight push-in',
+												audio_prompt: '[Stern]'
+											},
+											{
+												shot_order: 2,
+												shot_size: 'Close-Up',
+												used_tags: ['@Kin:Suit'],
+												is_extend: true,
+												is_lipsync: false,
+												dialogue: 'คิน: อย่าขยับ',
+												image_prompt: 'Should be wiped because is_extend=true',
+												video_prompt: 'Continue push-in',
+												audio_prompt: '[Whisper]'
+											}
+										]
+									}),
+									annotations: []
+								}
+							]
+						}
+					]
+				}),
+				{ status: 200, headers: { 'content-type': 'application/json' } }
+			);
+		};
+
+		const direct = await callResponsesStructured({
+			db,
+			instructions: 'Test instructions',
+			input: 'Test input',
+			schema: TEST_SCHEMA,
+			model: 'gpt-4.1',
+			fetchFn: mockFetch
+		});
+		expect(direct.data.shots).toHaveLength(2);
+		expect(capturedRequest.url).toBe('https://api.openai.com/v1/responses');
+		expect(capturedRequest.method).toBe('POST');
+		expect(capturedRequest.headers.authorization).toBe('Bearer oauth_bearer_tok');
+		expect(capturedRequest.body.store).toBe(false);
+		expect(capturedRequest.body.text.format).toEqual(TEST_SCHEMA);
+		// The ChatGPT plan backend only accepts streamed calls with a message-list input.
+		expect(capturedRequest.body.stream).toBe(true);
+		expect(capturedRequest.body.input).toEqual([{ role: 'user', content: 'Test input' }]);
+
+	});
+
+	it('rewrites a single shot', async () => {
+		const rewriteFetch = async () =>
+			new Response(
+				JSON.stringify({
+					id: 'resp_rw',
+					object: 'response',
+					model: 'gpt-4.1',
+					status: 'completed',
+					output: [
+						{
+							id: 'msg_rw',
+							type: 'message',
+							status: 'completed',
+							role: 'assistant',
+							content: [
+								{
+									type: 'output_text',
+									text: JSON.stringify({
+										shot_size: 'Over-the-Shoulder',
+										used_tags: ['@Kin:Suit'],
+										is_extend: false,
+										is_lipsync: false,
+										dialogue: 'คิน: วางลงเดี๋ยวนี้',
+										image_prompt: 'Over-the-shoulder silhouette framing',
+										video_prompt: 'Slow dramatic focus pull',
+										audio_prompt: '[Tense low voice]',
+										rewrite_notes: 'Converted direct conflict to OTS shadow framing'
+									}),
+									annotations: []
+								}
+							]
+						}
+					]
+				}),
+				{ status: 200, headers: { 'content-type': 'application/json' } }
+			);
+
+		const rw = await rewriteSingleShot({
+			db,
+			shot: { shot_order: 2, shot_size: 'Medium', used_tags: ['@Kin:Suit'], dialogue: 'คิน: วางลงเดี๋ยวนี้' },
+			previousShot: { shot_order: 1, shot_size: 'Wide', used_tags: ['@BG_WatchStore'], video_prompt: 'Wide establish' },
+			project: { title: 'T', global_style_prompt: 'Vertical 9:16' },
+			episode: { episode_number: 1 },
+			allProjectAssets: [],
+			mode: 'safe_rewrite',
+			fetchFn: rewriteFetch
+		});
+		expect(rw.shotPatch.shot_size).toBe('Over-the-Shoulder');
+		expect(rw.rewrite_notes).toContain('OTS');
+
+	});
+});
