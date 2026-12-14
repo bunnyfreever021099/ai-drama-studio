@@ -20,7 +20,9 @@
 		'บอดี้การ์ดความจำเสื่อมถูกจ้างให้คุ้มกันผู้หญิงที่เคยเป็นภรรยาตัวเอง'
 	];
 	const LONG_MESSAGE = 280;
-	const MAX_IMAGES = 4;
+	const MAX_ATTACHMENTS = 6;
+	const ACCEPT_FILES =
+		'image/png,image/jpeg,image/webp,image/gif,.pdf,.docx,.pptx,.xlsx,.txt,.md,.markdown,.csv,.tsv,.json,.srt,.vtt,.fountain,.yaml,.yml,.xml';
 
 	/** Shared with the story header, which keeps it fresh. */
 	const fallback = $state({ job: /** @type {any} */ (null) });
@@ -36,10 +38,14 @@
 	let input = $state(null);
 	/** @type {HTMLInputElement | null} */
 	let filePicker = $state(null);
-	/** Pictures attached to the message being written. */
-	let attachments = $state(/** @type {Array<{ key: number, preview: string, src?: string, error?: string }>} */ ([]));
+	/**
+	 * Files attached to the message being written.
+	 * @type {Array<{ key: number, name: string, size: number, kind: 'image' | 'file', preview?: string, src?: string, mimeType?: string, error?: string }>}
+	 */
+	let attachments = $state([]);
 	let dragging = $state(false);
 	let viewing = $state(/** @type {string | null} */ (null));
+	let stopping = $state(false);
 
 	let job = $derived(live.job);
 	let auth = $derived(page.data.authStatus ?? {});
@@ -49,6 +55,7 @@
 
 	let working = $derived(job?.status === 'running');
 	let failed = $derived(job?.status === 'error');
+	let cancelled = $derived(job?.status === 'cancelled');
 	let lastMessage = $derived(messages.at(-1));
 	// The user spoke last and nothing is running: the job was cut off or failed.
 	let unanswered = $derived(Boolean(project && lastMessage?.role === 'user' && !working));
@@ -67,8 +74,18 @@
 		lastMessage?.role === 'assistant' && ['create_series', 'produce_all_episodes', 'full_episode_production', 'edit_shots'].includes(lastMessage.meta?.action)
 	);
 	let uploading = $derived(attachments.some((a) => !a.src && !a.error));
-	let readyImages = $derived(attachments.filter((a) => a.src).map((a) => /** @type {string} */ (a.src)));
-	let canSend = $derived(!sending && !working && !uploading && (Boolean(draft.trim()) || readyImages.length > 0));
+	let readyAttachments = $derived(
+		attachments
+			.filter((a) => a.src)
+			.map((a) => ({
+				src: /** @type {string} */ (a.src),
+				name: a.name,
+				...(a.mimeType ? { mimeType: a.mimeType } : {}),
+				size: a.size,
+				kind: a.kind
+			}))
+	);
+	let canSend = $derived(!sending && !working && !uploading && (Boolean(draft.trim()) || readyAttachments.length > 0));
 
 	/** Steps for a saved reply: the recorded timeline, or older replies' plain step list. @param {any} m */
 	function stepsOf(m) {
@@ -81,13 +98,71 @@
 		job?.timeline?.length ? job.timeline : [{ kind: 'think', label: (job?.statusText ?? 'กำลังคิด').replace(/\.+$/, ''), status: 'running', startedAt: job?.startedAt }]
 	);
 
+	/** @param {File} file */
+	function isImageFile(file) {
+		return file.type.startsWith('image/') || /\.(png|jpe?g|webp|gif)$/i.test(file.name);
+	}
+
+	/** @param {number} bytes */
+	function formatBytes(bytes) {
+		if (!Number.isFinite(bytes) || bytes < 0) return '';
+		if (bytes < 1024) return `${bytes} B`;
+		if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`;
+		return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+	}
+
+	/** @param {string} name */
+	function fileExtLabel(name) {
+		const idx = name.lastIndexOf('.');
+		if (idx <= 0 || idx === name.length - 1) return 'FILE';
+		return name.slice(idx + 1).toUpperCase().slice(0, 8);
+	}
+
+	/**
+	 * Normalize attachments saved in a message (falls back cleanly to legacy `meta.images`).
+	 * @param {any} m
+	 * @returns {Array<{ src: string, name: string, kind: 'image' | 'file', mimeType?: string, size?: number }>}
+	 */
+	function messageAttachments(m) {
+		if (Array.isArray(m?.meta?.attachments) && m.meta.attachments.length) {
+			return m.meta.attachments.map((/** @type {any} */ a) => {
+				const src = String(a?.src ?? '');
+				return {
+					src,
+					name: String(a?.name || src.split('/').pop() || 'file'),
+					kind: a?.kind === 'image' ? 'image' : 'file',
+					mimeType: a?.mimeType,
+					size: a?.size
+				};
+			});
+		}
+		if (Array.isArray(m?.meta?.images) && m.meta.images.length) {
+			return m.meta.images.map((/** @type {string} */ src) => ({
+				src,
+				name: src.split('/').pop() || 'image',
+				kind: /** @type {const} */ ('image')
+			}));
+		}
+		return [];
+	}
+
 	/** @param {FileList | File[] | null | undefined} files */
-	async function addImages(files) {
-		const list = [...(files ?? [])].filter((f) => f.type.startsWith('image/'));
-		if (list.length > MAX_IMAGES - attachments.length) sendError = `แนบรูปได้ครั้งละ ${MAX_IMAGES} รูป`;
-		for (const file of list.slice(0, MAX_IMAGES - attachments.length)) {
+	async function addFiles(files) {
+		const list = [...(files ?? [])];
+		if (!list.length) return;
+		sendError = '';
+		const slots = MAX_ATTACHMENTS - attachments.length;
+		if (list.length > slots) sendError = `แนบไฟล์ได้ครั้งละ ${MAX_ATTACHMENTS} ไฟล์`;
+		for (const file of list.slice(0, Math.max(0, slots))) {
 			const key = Date.now() + Math.random();
-			attachments.push({ key, preview: URL.createObjectURL(file) });
+			const kind = isImageFile(file) ? 'image' : 'file';
+			attachments.push({
+				key,
+				name: file.name || 'file',
+				size: Number(file.size ?? 0),
+				kind,
+				preview: kind === 'image' ? URL.createObjectURL(file) : undefined
+			});
 			try {
 				const fd = new FormData();
 				fd.append('file', file);
@@ -95,41 +170,56 @@
 				const body = await res.json();
 				if (!res.ok) throw new Error(body.error || 'อัปโหลดไม่สำเร็จ');
 				const a = attachments.find((x) => x.key === key);
-				if (a) a.src = body.image_path;
+				if (a) {
+					a.src = body.path || body.image_path;
+					a.name = body.name || file.name;
+					a.mimeType = body.mimeType;
+					a.size = body.size ?? file.size;
+					a.kind = body.kind || kind;
+				}
 			} catch (err) {
+				const msg = err instanceof Error ? err.message : 'อัปโหลดไม่สำเร็จ';
 				const a = attachments.find((x) => x.key === key);
-				if (a) a.error = err instanceof Error ? err.message : 'อัปโหลดไม่สำเร็จ';
+				if (a) a.error = msg;
+				sendError = `${file.name}: ${msg}`;
 			}
 		}
 	}
 
 	/** @param {number} key */
-	function removeImage(key) {
+	function removeAttachment(key) {
 		const a = attachments.find((x) => x.key === key);
-		if (a) URL.revokeObjectURL(a.preview);
+		if (a?.preview) URL.revokeObjectURL(a.preview);
 		attachments = attachments.filter((x) => x.key !== key);
+		if (a?.error && !attachments.some((x) => x.error)) sendError = '';
 	}
 
 	/** @param {ClipboardEvent} e */
 	function onPaste(e) {
-		const files = [...(e.clipboardData?.files ?? [])].filter((f) => f.type.startsWith('image/'));
+		const files = [...(e.clipboardData?.files ?? [])];
 		if (files.length) {
 			e.preventDefault();
-			addImages(files);
+			addFiles(files);
 		}
 	}
 
 	$effect(() => {
 		void messages.length;
+		const shouldStick =
+			!scroller || scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight < 140;
+		void job?.activity;
+		void job?.thinking?.length;
 		void job?.statusText;
+		if (!shouldStick) return;
 		tick().then(() => scroller?.scrollTo({ top: scroller.scrollHeight, behavior: 'smooth' }));
 	});
 
 	/** @param {{ text?: string, retry?: boolean }} [opts] */
 	async function send(opts = {}) {
 		const text = (opts.text ?? draft).trim();
-		const images = opts.text ? [] : readyImages;
-		if ((!text && !images.length && !opts.retry) || sending || working || uploading) return;
+		const files = opts.text ? [] : readyAttachments;
+		const images = files.filter((f) => f.kind === 'image').map((f) => f.src);
+		if ((!text && !files.length && !opts.retry) || sending || working || uploading) return;
 		sending = true;
 		sendError = '';
 		try {
@@ -139,6 +229,7 @@
 				body: JSON.stringify({
 					projectId: project?.id ?? null,
 					message: text,
+					attachments: files,
 					images,
 					retry: Boolean(opts.retry)
 				})
@@ -146,8 +237,8 @@
 			const body = await res.json();
 			if (!res.ok) throw new Error(body.error || 'ส่งข้อความไม่สำเร็จ');
 			draft = '';
-			if (images.length) {
-				for (const a of attachments) URL.revokeObjectURL(a.preview);
+			if (files.length) {
+				for (const a of attachments) if (a.preview) URL.revokeObjectURL(a.preview);
 				attachments = [];
 			}
 			live.job = { status: 'running', statusText: 'กำลังเริ่ม', steps: [], timeline: [], startedAt: Date.now() };
@@ -166,6 +257,24 @@
 		if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
 			e.preventDefault();
 			send();
+		}
+	}
+
+	async function stop() {
+		if (!project || !working || stopping) return;
+		stopping = true;
+		sendError = '';
+		try {
+			const res = await fetch(`/api/studio/job?projectId=${project.id}`, { method: 'DELETE' });
+			const body = await res.json();
+			if (!res.ok) throw new Error(body.error || 'หยุดการทำงานไม่สำเร็จ');
+			live.job = body.job ?? { ...(live.job ?? {}), status: 'cancelled', statusText: 'หยุดการทำงานแล้ว' };
+			await invalidateAll();
+		} catch (err) {
+			sendError = err instanceof Error ? err.message : 'หยุดการทำงานไม่สำเร็จ';
+		} finally {
+			stopping = false;
+			input?.focus();
 		}
 	}
 </script>
@@ -206,13 +315,34 @@
 			{#each messages as m (m.id)}
 				{#if m.role === 'user'}
 					{@const long = m.content.length > LONG_MESSAGE}
+					{@const items = messageAttachments(m)}
+					{@const imgItems = items.filter((f) => f.kind === 'image')}
+					{@const fileItems = items.filter((f) => f.kind !== 'image')}
 					<div class="ml-auto flex max-w-[85%] flex-col items-end gap-1.5">
-						{#if m.meta?.images?.length}
+						{#if imgItems.length}
 							<div class="flex flex-wrap justify-end gap-1.5">
-								{#each m.meta.images as src (src)}
-									<button type="button" onclick={() => (viewing = src)} class="overflow-hidden rounded-lg border border-gh-border-muted" aria-label="ดูรูปขนาดเต็ม">
-										<img {src} alt="" loading="lazy" class="h-28 w-28 object-cover transition-opacity hover:opacity-90" />
+								{#each imgItems as img (img.src)}
+									<button type="button" onclick={() => (viewing = img.src)} class="overflow-hidden rounded-lg border border-gh-border-muted" aria-label="ดูรูปขนาดเต็ม">
+										<img src={img.src} alt={img.name} loading="lazy" class="h-28 w-28 object-cover transition-opacity hover:opacity-90" />
 									</button>
+								{/each}
+							</div>
+						{/if}
+						{#if fileItems.length}
+							<div class="flex flex-wrap justify-end gap-1.5">
+								{#each fileItems as f (f.src)}
+									<a
+										href={f.src}
+										target="_blank"
+										rel="noopener noreferrer"
+										class="inline-flex max-w-60 items-center gap-2 rounded-lg border border-gh-border-muted bg-gh-subtle px-2.5 py-1.5 text-xs text-gh-fg transition-colors hover:border-gh-border-hover hover:bg-gh-elevated"
+									>
+										<Icon name="file-text" size={14} class="text-gh-accent-soft" />
+										<span class="truncate">{f.name}</span>
+										<span class="shrink-0 rounded bg-gh-elevated px-1 py-0.5 font-mono text-[10px] text-gh-fg-muted">
+											{fileExtLabel(f.name)}
+										</span>
+									</a>
 								{/each}
 							</div>
 						{/if}
@@ -253,22 +383,48 @@
 						timeline={liveSteps}
 						live
 						startedAt={job.startedAt}
+						phase={job.phase ?? ''}
+						activity={job.activity ?? ''}
+						chars={job.chars ?? 0}
+						lastChunkAt={job.lastChunkAt ?? 0}
 						progress={episodes.length > 1 ? `เสร็จ ${episodesWithShots}/${episodes.length} ตอน` : ''}
 					/>
-					<p class="mt-1.5 text-[11px] text-gh-fg-subtle">ไปแท็บอื่นหรือปิดหน้านี้ได้ AI ยังทำงานต่อ</p>
+					<div class="mt-1.5 flex flex-wrap items-center justify-between gap-2">
+						<p class="text-[11px] text-gh-fg-subtle">ไปแท็บอื่นหรือปิดหน้านี้ได้ AI ยังทำงานต่อ</p>
+						{#if project}
+							<button
+								type="button"
+								onclick={stop}
+								disabled={stopping}
+								class="inline-flex cursor-pointer items-center gap-1 rounded-md border border-gh-danger/40 bg-gh-danger-emphasis/10 px-2 py-0.5 text-[11px] font-medium text-gh-danger transition-colors hover:border-gh-danger hover:bg-gh-danger-emphasis hover:text-white disabled:opacity-50"
+							>
+								<Icon name={stopping ? 'loader' : 'square'} size={10} class={stopping ? 'animate-spin' : ''} />
+								{stopping ? 'กำลังหยุด...' : 'หยุดทำงาน'}
+							</button>
+						{/if}
+					</div>
 				</article>
 			{:else if unanswered}
-				<div role="alert" class="rounded-md border border-gh-danger/40 bg-gh-danger-emphasis/10 px-3 py-2.5 text-xs text-gh-fg">
-					{#if failed && job.code === 'OAUTH_REQUIRED'}
-						ต้องเชื่อมต่อ ChatGPT ใหม่ก่อน
-						<a href={loginHref} class="gh-btn-primary mt-2 w-full py-2">เชื่อมต่อ ChatGPT</a>
-					{:else}
-						{failed ? `AI ทำงานไม่สำเร็จ: ${job.error}` : 'งานล่าสุดหยุดไปกลางคัน'}
+				{#if cancelled}
+					<div role="status" class="rounded-md border border-gh-border bg-gh-subtle px-3 py-2.5 text-xs text-gh-fg">
+						หยุดการทำงานของ AI แล้ว{job?.steps?.length ? ' · งานที่ทำเสร็จก่อนหน้าถูกบันทึกไว้แล้ว' : ''}
 						<button type="button" class="gh-btn mt-2 w-full" onclick={() => send({ retry: true })} disabled={sending}>
 							<Icon name="refresh" size={14} /> ทำต่อจากที่ค้างไว้
 						</button>
-					{/if}
-				</div>
+					</div>
+				{:else}
+					<div role="alert" class="rounded-md border border-gh-danger/40 bg-gh-danger-emphasis/10 px-3 py-2.5 text-xs text-gh-fg">
+						{#if failed && job.code === 'OAUTH_REQUIRED'}
+							ต้องเชื่อมต่อ ChatGPT ใหม่ก่อน
+							<a href={loginHref} class="gh-btn-primary mt-2 w-full py-2">เชื่อมต่อ ChatGPT</a>
+						{:else}
+							{failed ? `AI ทำงานไม่สำเร็จ: ${job.error}` : 'งานล่าสุดหยุดไปกลางคัน'}
+							<button type="button" class="gh-btn mt-2 w-full" onclick={() => send({ retry: true })} disabled={sending}>
+								<Icon name="refresh" size={14} /> ทำต่อจากที่ค้างไว้
+							</button>
+						{/if}
+					</div>
+				{/if}
 			{/if}
 		</div>
 	</div>
@@ -306,30 +462,51 @@
 					if (!e.dataTransfer?.files.length) return;
 					e.preventDefault();
 					dragging = false;
-					addImages(e.dataTransfer.files);
+					addFiles(e.dataTransfer.files);
 				}}
 				class="rounded-xl border bg-gh-subtle p-2 transition-colors focus-within:border-gh-accent {dragging
 					? 'border-gh-accent bg-gh-accent-emphasis/10'
 					: 'border-gh-border'}"
 			>
 				{#if attachments.length}
-					<ul class="mb-2 flex flex-wrap gap-2 px-1 pt-1" aria-label="รูปที่แนบ">
+					<ul class="mb-2 flex flex-wrap gap-2 px-1 pt-1" aria-label="ไฟล์ที่แนบ">
 						{#each attachments as a (a.key)}
 							<li class="relative">
-								<button type="button" onclick={() => (viewing = a.src ?? a.preview)} aria-label="ดูรูปที่แนบ">
-									<img src={a.preview} alt="" class="h-16 w-16 rounded-md border object-cover {a.error ? 'border-gh-danger opacity-50' : 'border-gh-border-muted'} {a.src ? '' : 'opacity-60'}" />
-								</button>
-								{#if !a.src && !a.error}
-									<span class="pointer-events-none absolute inset-0 flex items-center justify-center">
-										<Icon name="loader" size={16} class="animate-spin text-gh-fg" />
-									</span>
+								{#if a.kind === 'image' && a.preview}
+									<button type="button" onclick={() => (viewing = a.src ?? a.preview ?? null)} aria-label="ดูรูปที่แนบ">
+										<img src={a.preview} alt={a.name} class="h-16 w-16 rounded-md border object-cover {a.error ? 'border-gh-danger opacity-50' : 'border-gh-border-muted'} {a.src ? '' : 'opacity-60'}" />
+									</button>
+									{#if !a.src && !a.error}
+										<span class="pointer-events-none absolute inset-0 flex items-center justify-center">
+											<Icon name="loader" size={16} class="animate-spin text-gh-fg" />
+										</span>
+									{/if}
+								{:else}
+									<div
+										class="flex h-16 max-w-52 items-center gap-2 rounded-md border px-2.5 py-2 {a.error
+											? 'border-gh-danger/60 bg-gh-danger-emphasis/10'
+											: 'border-gh-border-muted bg-gh-canvas'} {a.src || a.error ? '' : 'opacity-70'}"
+										title={a.error || a.name}
+									>
+										<Icon
+											name={!a.src && !a.error ? 'loader' : 'file-text'}
+											size={16}
+											class={!a.src && !a.error ? 'animate-spin text-gh-fg-muted' : a.error ? 'text-gh-danger' : 'text-gh-accent-soft'}
+										/>
+										<div class="min-w-0 flex-1">
+											<p class="truncate text-xs font-medium text-gh-fg">{a.name}</p>
+											<p class="truncate font-mono text-[10px] {a.error ? 'text-gh-danger' : 'text-gh-fg-subtle'}">
+												{a.error ? 'อัปโหลดไม่สำเร็จ' : `${fileExtLabel(a.name)} · ${formatBytes(a.size)}`}
+											</p>
+										</div>
+									</div>
 								{/if}
 								<button
 									type="button"
-									onclick={() => removeImage(a.key)}
+									onclick={() => removeAttachment(a.key)}
 									class="absolute -top-1.5 -right-1.5 flex h-5 w-5 items-center justify-center rounded-full border border-gh-border bg-gh-elevated text-gh-fg-muted hover:text-gh-fg"
-									aria-label="เอารูปออก"
-									title={a.error ?? 'เอารูปออก'}
+									aria-label={a.kind === 'image' ? 'เอารูปออก' : 'เอาไฟล์ออก'}
+									title={a.error ?? (a.kind === 'image' ? 'เอารูปออก' : 'เอาไฟล์ออก')}
 								>
 									<Icon name="x" size={11} />
 								</button>
@@ -341,12 +518,12 @@
 					<input
 						bind:this={filePicker}
 						type="file"
-						accept="image/*"
+						accept={ACCEPT_FILES}
 						multiple
 						class="sr-only"
 						tabindex="-1"
 						onchange={(e) => {
-							addImages(e.currentTarget.files);
+							addFiles(e.currentTarget.files);
 							e.currentTarget.value = '';
 						}}
 					/>
@@ -354,9 +531,9 @@
 						type="button"
 						class="flex h-9 w-9 shrink-0 items-center justify-center rounded-md text-gh-fg-muted hover:bg-gh-elevated hover:text-gh-fg disabled:opacity-50"
 						onclick={() => filePicker?.click()}
-						disabled={working || !aiReady || attachments.length >= MAX_IMAGES}
-						aria-label="แนบรูป"
-						title="แนบรูป (หรือวาง / ลากรูปมาใส่ได้)"
+						disabled={working || !aiReady || attachments.length >= MAX_ATTACHMENTS}
+						aria-label="แนบไฟล์"
+						title="แนบรูปหรือเอกสาร (PDF, Word, Excel, PowerPoint, TXT, MD, CSV, SRT — หรือวาง / ลากมาใส่ได้)"
 					>
 						<Icon name="paperclip" size={16} />
 					</button>
@@ -377,9 +554,22 @@
 						aria-label="ข้อความถึง AI ผู้กำกับ"
 						class="max-h-40 min-h-9 flex-1 resize-none bg-transparent px-1 py-1.5 text-sm text-gh-fg placeholder-gh-fg-subtle [field-sizing:content] focus:outline-none disabled:opacity-60"
 					></textarea>
-					<button type="submit" class="gh-btn-accent h-9 px-3" disabled={!canSend} aria-label="ส่ง">
-						<Icon name="arrow-right" size={16} />
-					</button>
+					{#if working && project}
+						<button
+							type="button"
+							onclick={stop}
+							disabled={stopping}
+							class="gh-btn-danger h-9 shrink-0 px-3"
+							aria-label="หยุดการทำงานของ AI"
+						>
+							<Icon name={stopping ? 'loader' : 'square'} size={13} class={stopping ? 'animate-spin' : ''} />
+							<span>{stopping ? 'กำลังหยุด' : 'หยุด'}</span>
+						</button>
+					{:else}
+						<button type="submit" class="gh-btn-accent h-9 px-3" disabled={!canSend} aria-label="ส่ง">
+							<Icon name="arrow-right" size={16} />
+						</button>
+					{/if}
 				</div>
 			</form>
 		</div>

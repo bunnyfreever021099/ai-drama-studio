@@ -1,5 +1,6 @@
 import { json } from '@sveltejs/kit';
 import { getAssetById, getDb, updateAsset } from '#lib/server/db.js';
+import { isImageUploadPath } from '#lib/server/uploads.js';
 
 /**
  * Set or clear a character/set reference picture.
@@ -18,7 +19,7 @@ export async function PATCH({ params, request }) {
 		return json({ error: 'Invalid JSON payload' }, { status: 400 });
 	}
 	const raw = body?.image_path;
-	if (raw !== null && (typeof raw !== 'string' || !raw.startsWith('/uploads/'))) {
+	if (raw !== null && !isImageUploadPath(raw)) {
 		return json({ error: 'รูปไม่ถูกต้อง' }, { status: 400 });
 	}
 	const asset = updateAsset(db, assetId, { image_path: raw });

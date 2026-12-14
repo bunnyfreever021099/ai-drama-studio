@@ -8,7 +8,7 @@ import {
 	upsertProjectAssets,
 	upsertStageArtifact
 } from '#lib/server/db.js';
-import { DEFAULT_MODEL, callResponsesStructured } from '#lib/server/openai.js';
+import { DEFAULT_MODEL, callResponsesStructured, throwIfAborted } from '#lib/server/openai.js';
 
 /**
  * The Series Showrunner skill (src/lib/skills/00-series-showrunner.md) writes the
@@ -173,9 +173,10 @@ export function buildFoundationRequest({ idea, existing = null, count = null, ra
  * from the latest earlier episode's Continuity Notes, then save the script, its
  * Continuity Notes, and any new cast/sets the episode needs.
  *
- * @param {{ db: any, episodeId: number | string, direction?: string, model?: string, fetchFn?: typeof fetch }} p
+ * @param {{ db: any, episodeId: number | string, direction?: string, model?: string, signal?: AbortSignal | null, onProgress?: (evt: any) => void, fetchFn?: typeof fetch }} p
  */
-export async function writeEpisodeScript({ db, episodeId, direction = '', model = DEFAULT_MODEL, fetchFn = fetch }) {
+export async function writeEpisodeScript({ db, episodeId, direction = '', model = DEFAULT_MODEL, signal = null, onProgress = () => {}, fetchFn = fetch }) {
+	throwIfAborted(signal);
 	const episode = getEpisodeById(db, episodeId);
 	if (!episode) throw new Error('ไม่พบตอนที่จะเขียนบท');
 	const project = getProjectById(db, episode.project_id);
@@ -214,7 +215,17 @@ ${ASSET_MAPPING.replace('`assets`', '`new_assets`')}`;
 		.filter(Boolean)
 		.join('\n\n---\n\n');
 
-	const ai = await callResponsesStructured({ db, instructions, input, schema: EPISODE_SCRIPT_SCHEMA, model, fetchFn });
+	const ai = await callResponsesStructured({
+		db,
+		instructions,
+		input,
+		schema: EPISODE_SCRIPT_SCHEMA,
+		model,
+		signal,
+		onStream: (s) => onProgress({ type: 'stream', ...s }),
+		fetchFn
+	});
+	throwIfAborted(signal);
 	const out = ai.data ?? {};
 	const script = String(out.raw_script ?? '').trim();
 	if (!script) throw new Error(`AI ไม่ได้ส่งบท EP ${episode.episode_number} กลับมา`);

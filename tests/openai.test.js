@@ -227,6 +227,110 @@ describe('OpenAI Responses API & Prompt Builder', () => {
 		});
 		expect(rw.shotPatch.shot_size).toBe('Over-the-Shoulder');
 		expect(rw.rewrite_notes).toContain('OTS');
+	});
 
+	it('parses human-readable JSON stream milestones across series_foundation, stage_4_prompt_engineer, and ai_studio_plan', async () => {
+		const { parseJsonStreamMilestones } = await import('#lib/server/streamProgress.js');
+
+		const foundation = parseJsonStreamMilestones(
+			'{"project_title":"เสียงหลังเครดิต","logline":"เรื่องย่อ","bible_markdown":"## 1. Series Bible\\n## 2. Character Bible","assets":[{"tag_name":"@Rin"},{"tag_name":"@Kin"}],"episodes":[{"episode_number":1,"raw_script":"ฉากที่ 1 ในสตูดิโอเสียง"},{"episode_number":2,"raw_script":""}],"continuity_markdown":"ok"',
+			'series_foundation'
+		);
+		expect(foundation.substeps.map((s) => s.label)).toEqual([
+			'ตั้งชื่อเรื่อง "เสียงหลังเครดิต"',
+			'เขียน Story Bible (2. Character Bible)',
+			'ออกแบบตัวละคร ฉาก และพร็อพ (2 รายการ)',
+			'วางโครงเรื่องทุกตอน (2 ตอน)',
+			'เขียนบทเต็ม EP 1',
+			'สรุป Continuity Notes'
+		]);
+		expect(foundation.substeps.slice(0, -1).every((s) => s.status === 'done')).toBe(true);
+		expect(foundation.substeps.at(-1)?.status).toBe('running');
+		expect(foundation.activity).toBe('สรุป Continuity Notes');
+
+		const stage4 = parseJsonStreamMilestones(
+			'{"final_shots":[{"shot_order":1},{"shot_order":2},{"shot_order":3}],"chat_reply":"กำลังสรุป"',
+			'stage_4_prompt_engineer'
+		);
+		expect(stage4.substeps.map((s) => s.label)).toEqual([
+			'เขียน Prompt ภาพ/วิดีโอ/เสียง (3 ช็อต)',
+			'ตรวจสอบและสรุปชุด Prompt'
+		]);
+
+		const studioPlan = parseJsonStreamMilestones(
+			'{"action":"edit_shots","summary_plan":"เพิ่มความเข้มข้นให้ช็อต 2","shot_edits":[{"shot_order":2}],"assistant_reply":"จัดให้แล้ว',
+			'ai_studio_plan'
+		);
+		expect(studioPlan.substeps.map((s) => s.label)).toEqual([
+			'วางแผนปรับแก้ช็อต',
+			'แผนงาน: เพิ่มความเข้มข้นให้ช็อต 2',
+			'ปรับรายละเอียดช็อต (1 ช็อต)',
+			'เรียบเรียงคำตอบให้ผู้ใช้'
+		]);
+	});
+
+	it('streams reasoning summary & live substeps incrementally via ReadableStream SSE and falls back if reasoning is rejected', async () => {
+		const sseChunks = [
+			'event: response.created\ndata: {"type":"response.created"}\n\n',
+			'event: response.output_item.added\ndata: {"type":"response.output_item.added","item":{"type":"reasoning"}}\n\n',
+			'event: response.reasoning_summary_text.delta\ndata: {"type":"response.reasoning_summary_text.delta","delta":"วิเคราะห์ปมตัวละครหลัก "}\n\n',
+			'event: response.reasoning_summary_text.done\ndata: {"type":"response.reasoning_summary_text.done","text":"วิเคราะห์ปมตัวละครหลัก และกำหนด 5 ตอน"}\n\n',
+			'event: response.output_text.delta\ndata: {"type":"response.output_text.delta","delta":"{\\"shots\\":[{\\"shot_order\\":1}]"}\n\n',
+			'event: response.output_text.delta\ndata: {"type":"response.output_text.delta","delta":"}"}\n\n',
+			'event: response.completed\ndata: {"type":"response.completed","response":{"model":"gpt-6.2-sol","output_text":"{\\"shots\\":[{\\"shot_order\\":1}]}"}}\n\n'
+		];
+
+		/** @type {any[]} */
+		const streamEvents = [];
+		/** @type {any[]} */
+		const seenBodies = [];
+		let attempt = 0;
+
+		const mockFetch = async (_url, init) => {
+			attempt += 1;
+			seenBodies.push(JSON.parse(String(init?.body ?? '{}')));
+			if (attempt === 1) {
+				// Simulate a backend that rejects reasoning.summary on first attempt
+				return new Response(
+					JSON.stringify({ error: { message: 'Unsupported parameter: reasoning.summary' } }),
+					{ status: 400, headers: { 'content-type': 'application/json' } }
+				);
+			}
+			const enc = new TextEncoder();
+			const stream = new ReadableStream({
+				start(controller) {
+					for (const chunk of sseChunks) {
+						controller.enqueue(enc.encode(chunk));
+					}
+					controller.close();
+				}
+			});
+			return new Response(stream, {
+				status: 200,
+				headers: { 'content-type': 'text/event-stream' }
+			});
+		};
+
+		const res = await callResponsesStructured({
+			db,
+			instructions: 'test',
+			input: 'go',
+			schema: TEST_SCHEMA,
+			model: 'gpt-6.2-sol',
+			onStream: (evt) => streamEvents.push(evt),
+			fetchFn: /** @type {any} */ (mockFetch)
+		});
+
+		expect(res.data).toEqual({ shots: [{ shot_order: 1 }] });
+		expect(seenBodies).toHaveLength(2);
+		expect(seenBodies[0].reasoning).toEqual({ summary: 'auto' });
+		expect(seenBodies[1].reasoning).toBeUndefined();
+
+		const thinkingEvt = streamEvents.find((e) => e.phase === 'thinking' && e.thinking);
+		expect(thinkingEvt?.thinking).toContain('วิเคราะห์ปมตัวละครหลัก');
+		const writingEvt = streamEvents.findLast((e) => e.phase === 'writing');
+		expect(writingEvt?.chars).toBeGreaterThan(0);
+		expect(writingEvt?.substeps?.length).toBeGreaterThan(0);
+		expect(writingEvt?.activity).toBeTruthy();
 	});
 });

@@ -20,6 +20,7 @@ export async function POST({ request }) {
 			db: getDb(),
 			projectId: Number.isInteger(rawId) && rawId > 0 ? rawId : null,
 			message: body?.message,
+			attachments: body?.attachments,
 			images: body?.images,
 			retry: Boolean(body?.retry)
 		});

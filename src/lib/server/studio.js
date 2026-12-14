@@ -12,7 +12,7 @@ import {
 	listShotsByEpisode
 } from '#lib/server/db.js';
 import { OAuthRequiredError } from '#lib/server/oauth.js';
-import { DEFAULT_MODEL, callResponsesStructured } from '#lib/server/openai.js';
+import { DEFAULT_MODEL, callResponsesStructured, isAbortError, throwIfAborted } from '#lib/server/openai.js';
 import { resolveAssetDescriptions } from '#lib/server/prompts.js';
 
 /** @typedef {import('#lib/types.js').StudioDb} StudioDb */
@@ -28,7 +28,7 @@ const STUDIO_ADDENDUM = `
 - \`assistant_reply\`: สรุปสั้นๆ ว่าทำอะไรไปแล้ว และชี้ว่าขั้นต่อไปควรเป็นอะไร
 - \`assistant_reply\` เขียนเป็น Markdown ได้ (ตัวหนา รายการหัวข้อย่อย) ให้อ่านง่าย แต่ไม่ต้องใช้หัวข้อใหญ่ (#)
 - ถ้ามี SERIES BIBLE ให้ถือเป็น Canon: ห้ามเปลี่ยนตัวละคร หน้าตา สถานที่ หรือความลับที่ล็อกไว้เงียบๆ ถ้าคำขอขัดกับ Canon ให้ใช้ \`chat_only\` บอกจุดที่ขัดและถามยืนยันก่อน
-- ถ้าผู้ใช้แนบรูปมา ให้ดูรูปและใช้เป็นข้อมูลอ้างอิง เช่น หน้าตาตัวละคร ชุด หรือบรรยากาศฉาก`;
+- ถ้าผู้ใช้แนบรูปหรือไฟล์เอกสารมา (เช่น PDF, Word, Excel, PowerPoint, ไฟล์บท/ข้อความ/ซับไตเติล) ให้อ่านและดูข้อมูลทั้งหมดในไฟล์แนบแล้วนำมาใช้เป็นต้นฉบับหรืออ้างอิงกับเรื่องนี้ เช่น พล็อต บทละคร ตัวละคร ชุด ฉาก หรือโทนภาพ`;
 
 export const STUDIO_PLAN_SCHEMA = (() => {
 	const base = structuredClone(DIRECTOR_PLAN_SCHEMA);
@@ -51,6 +51,61 @@ export function pickFocusEpisode(episodes) {
 	const pending = episodes.find((ep) => !ep.shot_count);
 	if (pending) return pending;
 	return episodes[episodes.length - 1];
+}
+
+/**
+ * Merge structured `attachments` with legacy `images` paths without duplicates.
+ * @param {Array<string | import('#lib/types.js').ChatAttachment>} [attachments]
+ * @param {string[]} [images]
+ * @returns {import('#lib/types.js').ChatAttachment[]}
+ */
+function normalizeTurnAttachments(attachments = [], images = []) {
+	/** @type {import('#lib/types.js').ChatAttachment[]} */
+	const merged = [];
+	const seen = new Set();
+	for (const item of attachments ?? []) {
+		const src = typeof item === 'string' ? item : String(item?.src ?? '');
+		if (!src || seen.has(src)) continue;
+		seen.add(src);
+		const name = (typeof item === 'string' ? '' : String(item?.name ?? '').trim()) || src.split('/').pop() || 'file';
+		const kind = typeof item === 'string' ? 'image' : item?.kind === 'image' ? 'image' : 'file';
+		merged.push(
+			typeof item === 'string'
+				? { src, name, kind }
+				: {
+						src,
+						name,
+						...(item.mimeType ? { mimeType: item.mimeType } : {}),
+						...(item.size !== undefined ? { size: item.size } : {}),
+						kind
+					}
+		);
+	}
+	for (const src of images ?? []) {
+		const clean = String(src ?? '');
+		if (!clean || seen.has(clean)) continue;
+		seen.add(clean);
+		merged.push({ src: clean, name: clean.split('/').pop() || 'image', kind: 'image' });
+	}
+	return merged;
+}
+
+/**
+ * Summarize a saved message's attachments for conversation history context.
+ * @param {any} meta
+ */
+function formatHistoryAttachments(meta) {
+	const files = Array.isArray(meta?.attachments) ? meta.attachments : [];
+	if (files.length) {
+		if (files.every((/** @type {any} */ f) => f.kind === 'image')) {
+			return ` [แนบรูป ${files.length} รูป]`;
+		}
+		return ` [แนบไฟล์: ${files.map((/** @type {any} */ f) => f.name || f.src).join(', ')}]`;
+	}
+	if (meta?.images?.length) {
+		return ` [แนบรูป ${meta.images.length} รูป]`;
+	}
+	return '';
 }
 
 /**
@@ -92,12 +147,7 @@ export function buildStudioContextInput({
 		: '(ยังไม่มีช็อต)';
 	const recent = history
 		.slice(-14)
-		.map(
-			(m) =>
-				`${m.role === 'user' ? 'USER' : 'AI DIRECTOR'}: ${m.content}${
-					m.meta?.images?.length ? ` [แนบรูป ${m.meta.images.length} รูป]` : ''
-				}`
-		)
+		.map((m) => `${m.role === 'user' ? 'USER' : 'AI DIRECTOR'}: ${m.content}${formatHistoryAttachments(m.meta)}`)
 		.join('\n');
 
 	return [
@@ -120,10 +170,11 @@ export function buildStudioContextInput({
 
 /**
  * Produce shots for every episode that has none yet. Non-auth failures are
- * reported per episode so one bad episode does not lose the others.
- * @param {{ db: StudioDb, projectId: number, model: string, direction?: string, fetchFn?: typeof fetch, onProgress: (e: any) => void }} p
+ * reported per episode so one bad episode does not lose the others, while
+ * user cancellation stops the loop right away.
+ * @param {{ db: StudioDb, projectId: number, model: string, direction?: string, signal?: AbortSignal | null, fetchFn?: typeof fetch, onProgress: (e: any) => void }} p
  */
-async function produceMissingEpisodes({ db, projectId, model, direction = '', fetchFn, onProgress }) {
+async function produceMissingEpisodes({ db, projectId, model, direction = '', signal = null, fetchFn, onProgress }) {
 	/** @type {string[]} */
 	const steps = [];
 	/** @type {number[]} */
@@ -132,6 +183,7 @@ async function produceMissingEpisodes({ db, projectId, model, direction = '', fe
 
 	onProgress({ type: 'batch_start', total: episodes.length });
 	for (const [index, ep] of episodes.entries()) {
+		throwIfAborted(signal);
 		const label = `EP ${ep.episode_number}: ${ep.title || ''}`.trim();
 		onProgress({ type: 'episode_start', episodeNumber: ep.episode_number, label, index, total: episodes.length });
 		try {
@@ -141,6 +193,7 @@ async function produceMissingEpisodes({ db, projectId, model, direction = '', fe
 				startStage: String(ep.raw_script ?? '').trim() ? 2 : 1,
 				model,
 				customDirection: direction,
+				signal,
 				fetchFn,
 				onProgress: (evt) => onProgress({ ...evt, episodeNumber: ep.episode_number })
 			});
@@ -149,7 +202,7 @@ async function produceMissingEpisodes({ db, projectId, model, direction = '', fe
 			steps.push(done);
 			onProgress({ type: 'step_done', label: done });
 		} catch (err) {
-			if (err instanceof OAuthRequiredError) throw err;
+			if (err instanceof OAuthRequiredError || isAbortError(err, signal)) throw err;
 			failed.push(ep.episode_number);
 			const msg = `EP ${ep.episode_number} ยังไม่เสร็จ (${err instanceof Error ? err.message : 'error'})`;
 			steps.push(msg);
@@ -172,8 +225,10 @@ async function produceMissingEpisodes({ db, projectId, model, direction = '', fe
  *   message: string,
  *   newSeries?: boolean,
  *   appendUser?: boolean,
+ *   attachments?: Array<string | import('#lib/types.js').ChatAttachment>,
  *   images?: string[],
  *   model?: string,
+ *   signal?: AbortSignal | null,
  *   fetchFn?: typeof fetch,
  *   onProgress?: (event: Record<string, any>) => void
  * }} params
@@ -184,16 +239,22 @@ export async function runStudioTurn({
 	message,
 	newSeries = false,
 	appendUser = true,
+	attachments = [],
 	images = [],
 	model = DEFAULT_MODEL,
+	signal = null,
 	fetchFn = fetch,
 	onProgress = () => {}
 }) {
+	throwIfAborted(signal);
 	const text = String(message ?? '').trim();
 	if (!text) throw new Error('พิมพ์ไอเดียหรือสิ่งที่อยากให้ปรับได้เลย');
 
 	const project = getProjectById(db, projectId);
 	if (!project) throw new Error('ไม่พบเรื่องนี้');
+
+	const files = normalizeTurnAttachments(attachments, images);
+	const imageSrcs = files.filter((f) => f.kind === 'image').map((f) => f.src);
 
 	const episodes = listEpisodesByProject(db, project.id);
 	// History excludes this turn's message so the prompt does not repeat it.
@@ -203,18 +264,31 @@ export async function runStudioTurn({
 			project_id: project.id,
 			role: 'user',
 			content: text,
-			...(images.length ? { meta: { images } } : {})
+			...(files.length
+				? { meta: { attachments: files, ...(imageSrcs.length ? { images: imageSrcs } : {}) } }
+				: {})
 		});
 	}
 
 	if (newSeries || episodes.length === 0) {
-		return createSeriesFromIdea({ db, projectId: project.id, idea: text, images, model, fetchFn, onProgress });
+		return createSeriesFromIdea({
+			db,
+			projectId: project.id,
+			idea: text,
+			attachments: files,
+			images: imageSrcs,
+			model,
+			signal,
+			fetchFn,
+			onProgress
+		});
 	}
 
 	const assets = listAssetsByProject(db, project.id);
 	const focus = pickFocusEpisode(episodes);
 	const focusShots = focus ? listShotsByEpisode(db, focus.id) : [];
 
+	throwIfAborted(signal);
 	onProgress({ type: 'status', message: 'กำลังคิดว่าจะปรับตรงไหน...' });
 
 	const aiResult = await callResponsesStructured({
@@ -230,10 +304,14 @@ export async function runStudioTurn({
 			userMessage: text
 		}),
 		schema: STUDIO_PLAN_SCHEMA,
-		images,
+		attachments: files,
+		images: imageSrcs,
 		model,
+		signal,
+		onStream: (s) => onProgress({ type: 'stream', ...s }),
 		fetchFn
 	});
+	throwIfAborted(signal);
 	const plan = aiResult.data ?? {};
 	const usedModel = aiResult.model || model;
 	const action = String(plan.action || 'chat_only');
@@ -251,6 +329,7 @@ export async function runStudioTurn({
 			projectId: project.id,
 			model: usedModel,
 			direction: text,
+			signal,
 			fetchFn,
 			onProgress
 		});
@@ -267,7 +346,10 @@ export async function runStudioTurn({
 				episode: getEpisodeById(db, target.id),
 				plan,
 				message: text,
+				attachments: files,
+				images: imageSrcs,
 				model: usedModel,
+				signal,
 				fetchFn,
 				onProgress
 			});
@@ -275,6 +357,7 @@ export async function runStudioTurn({
 		}
 	}
 
+	throwIfAborted(signal);
 	const saved = appendProjectMessage(db, {
 		project_id: project.id,
 		role: 'assistant',
@@ -288,12 +371,24 @@ export async function runStudioTurn({
 
 /**
  * Build a whole series from an idea into an (empty) project that already exists.
- * @param {{ db: StudioDb, projectId: number, idea: string, images?: string[], model: string, fetchFn?: typeof fetch, onProgress: (e: any) => void }} p
+ * @param {{ db: StudioDb, projectId: number, idea: string, attachments?: import('#lib/types.js').ChatAttachment[], images?: string[], model: string, signal?: AbortSignal | null, fetchFn?: typeof fetch, onProgress: (e: any) => void }} p
  */
-async function createSeriesFromIdea({ db, projectId, idea, images = [], model, fetchFn, onProgress }) {
+async function createSeriesFromIdea({ db, projectId, idea, attachments = [], images = [], model, signal = null, fetchFn, onProgress }) {
+	throwIfAborted(signal);
 	onProgress({ type: 'status', message: 'กำลังคิดเรื่อง ตัวละคร ฉาก และเขียนบททุกตอน...' });
 
-	const created = await architectSeriesFromIdea({ db, idea, images, intoProjectId: projectId, model, fetchFn });
+	const created = await architectSeriesFromIdea({
+		db,
+		idea,
+		attachments,
+		images,
+		intoProjectId: projectId,
+		model,
+		signal,
+		onProgress,
+		fetchFn
+	});
+	throwIfAborted(signal);
 
 	const chars = created.assets.filter((/** @type {any} */ a) => a.asset_type === 'character');
 	const outline = `วางโครงเรื่อง "${created.project.title}" ${created.episodes.length} ตอน, ตัวละคร ${chars.length} คน, ฉาก/พร็อพ ${created.assets.length - chars.length} รายการ`;
@@ -305,9 +400,11 @@ async function createSeriesFromIdea({ db, projectId, idea, images = [], model, f
 		db,
 		projectId,
 		model: usedModel,
+		signal,
 		fetchFn,
 		onProgress
 	});
+	throwIfAborted(signal);
 
 	const lastEp = created.episodes.reduce(
 		(/** @type {number} */ m, /** @type {any} */ ep) => Math.max(m, ep.episode_number),

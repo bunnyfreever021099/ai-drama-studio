@@ -133,8 +133,15 @@
 		<circle cx="15" cy="19" r="1" />
 	{:else if name === 'play'}
 		<polygon points="6 3 20 12 6 21 6 3" />
+	{:else if name === 'square'}
+		<rect width="12" height="12" x="6" y="6" rx="1.5" fill="currentColor" />
 	{:else if name === 'paperclip'}
 		<path d="m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l8.57-8.57A4 4 0 1 1 18 8.84l-8.59 8.57a2 2 0 0 1-2.83-2.83l8.49-8.48" />
+	{:else if name === 'file-text'}
+		<path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z" />
+		<polyline points="14 2 14 8 20 8" />
+		<line x1="16" x2="8" y1="13" y2="13" />
+		<line x1="16" x2="8" y1="17" y2="17" />
 	{:else if name === 'loader'}
 		<path d="M21 12a9 9 0 1 1-6.219-8.56" />
 	{:else if name === 'lightbulb'}

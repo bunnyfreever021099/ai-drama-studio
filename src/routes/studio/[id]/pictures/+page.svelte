@@ -21,6 +21,8 @@
 	/** Character sheet prompts the AI is writing right now. @type {Record<number, boolean>} */
 	let writing = $state({});
 	let batch = $state(/** @type {{ done: number, total: number } | null} */ (null));
+	/** @type {AbortController | null} */
+	let sheetAbort = $state(null);
 	/** Asset whose sheet prompt is open for reading. */
 	let reading = $state(/** @type {any | null} */ (null));
 	/** @type {HTMLDialogElement | null} */
@@ -83,6 +85,7 @@
 		uploading[asset.id] = true;
 		try {
 			const fd = new FormData();
+			fd.append('scope', 'image');
 			fd.append('file', file);
 			const res = await fetch('/api/upload', { method: 'POST', body: fd });
 			const body = await res.json();
@@ -113,18 +116,24 @@
 		}
 	}
 
-	/** Ask the AI to write one character's reference-sheet prompt. @param {any} asset */
-	async function writeSheet(asset) {
+	/** Ask the AI to write one character's reference-sheet prompt. @param {any} asset @param {AbortSignal} [signal] */
+	async function writeSheet(asset, signal) {
 		writing[asset.id] = true;
 		error = '';
 		try {
-			const res = await fetch(`/api/assets/${asset.id}/sheet-prompt`, { method: 'POST' });
+			const res = await fetch(`/api/assets/${asset.id}/sheet-prompt`, { method: 'POST', signal });
 			const body = await res.json();
-			if (!res.ok) throw new Error(body.error || 'เขียน Prompt ไม่สำเร็จ');
+			if (!res.ok) {
+				if (res.status === 499 || body.code === 'CANCELLED') return false;
+				throw new Error(body.error || 'เขียน Prompt ไม่สำเร็จ');
+			}
 			assets = assets.map((a) => (a.id === asset.id ? body.asset : a));
 			if (reading?.id === asset.id) reading = body.asset;
+			return true;
 		} catch (err) {
+			if (err instanceof Error && err.name === 'AbortError') return false;
 			error = `${displayName(asset)}: ${err instanceof Error ? err.message : 'เขียน Prompt ไม่สำเร็จ'}`;
+			return false;
 		} finally {
 			writing[asset.id] = false;
 		}
@@ -132,13 +141,27 @@
 
 	/** Write prompts for every character/outfit that has none, one at a time. */
 	async function writeAllSheets() {
+		if (batch) return;
 		const todo = [...missingSheets];
+		if (!todo.length) return;
+		const controller = new AbortController();
+		sheetAbort = controller;
 		batch = { done: 0, total: todo.length };
-		for (const a of todo) {
-			await writeSheet(a);
-			batch.done += 1;
+		try {
+			for (const a of todo) {
+				if (controller.signal.aborted) break;
+				await writeSheet(a, controller.signal);
+				if (controller.signal.aborted) break;
+				batch.done += 1;
+			}
+		} finally {
+			if (sheetAbort === controller) sheetAbort = null;
+			batch = null;
 		}
-		batch = null;
+	}
+
+	function stopSheets() {
+		sheetAbort?.abort();
 	}
 
 	/** @param {DragEvent} e @param {any} asset */
@@ -176,13 +199,20 @@
 						<div class="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-1.5">
 							<p class="flex-1 text-[11px] text-gh-fg-subtle">{g.hint}</p>
 							{#if g.items.some(isPerson) && (missingSheets.length || batch)}
-								<button type="button" class="gh-btn-accent px-2.5 py-1 text-[11px]" onclick={writeAllSheets} disabled={Boolean(batch)}>
-									{#if batch}
-										<Icon name="loader" size={12} class="animate-spin" /> AI กำลังเขียน Prompt ชีต {batch.done}/{batch.total}
-									{:else}
+								{#if batch}
+									<div class="flex items-center gap-1.5">
+										<span class="gh-btn-accent px-2.5 py-1 text-[11px] opacity-80">
+											<Icon name="loader" size={12} class="animate-spin" /> AI กำลังเขียน Prompt ชีต {batch.done}/{batch.total}
+										</span>
+										<button type="button" class="gh-btn-danger px-2.5 py-1 text-[11px]" onclick={stopSheets}>
+											<Icon name="square" size={11} /> หยุด
+										</button>
+									</div>
+								{:else}
+									<button type="button" class="gh-btn-accent px-2.5 py-1 text-[11px]" onclick={writeAllSheets}>
 										<Icon name="sparkles" size={12} /> เขียน Prompt ชีตให้ทุกตัวละคร ({missingSheets.length})
-									{/if}
-								</button>
+									</button>
+								{/if}
 							{/if}
 						</div>
 						<ul class="mt-3 grid grid-cols-2 gap-2.5 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5">

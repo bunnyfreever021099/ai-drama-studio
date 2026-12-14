@@ -200,5 +200,13 @@ export {};
  *   model: string | null,
  *   created_at: string
  * }} ProjectMessage
+ *
+ * @typedef {{
+ *   src: string,
+ *   name: string,
+ *   mimeType?: string,
+ *   size?: number,
+ *   kind?: 'image' | 'file'
+ * }} ChatAttachment
  */
 

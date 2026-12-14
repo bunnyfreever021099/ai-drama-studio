@@ -17,7 +17,7 @@ import {
 	updateProject,
 	upsertStageArtifact
 } from '#lib/server/db.js';
-import { DEFAULT_MODEL, callResponsesStructured } from '#lib/server/openai.js';
+import { DEFAULT_MODEL, callResponsesStructured, throwIfAborted } from '#lib/server/openai.js';
 import { SERIES_FOUNDATION_SCHEMA, buildFoundationRequest, writeEpisodeScript } from '#lib/server/showrunner.js';
 import { resolveAssetDescriptions } from '#lib/server/prompts.js';
 import { normalizeDurationSeconds } from '#lib/utils/speechTimer.js';
@@ -376,6 +376,8 @@ ${formattedBible}`
  *   stage: AgentStage | number,
  *   message: string,
  *   model?: string,
+ *   signal?: AbortSignal | null,
+ *   onProgress?: (event: any) => void,
  *   fetchFn?: typeof fetch
  * }} params
  */
@@ -385,8 +387,11 @@ export async function runStageAgent({
 	stage,
 	message,
 	model = DEFAULT_MODEL,
+	signal = null,
+	onProgress = () => {},
 	fetchFn = fetch
 }) {
+	throwIfAborted(signal);
 	const st = /** @type {AgentStage} */ (Number(stage));
 	if (st !== 1 && st !== 2 && st !== 3 && st !== 4) {
 		throw new Error(`Invalid stage: ${stage}`);
@@ -428,8 +433,11 @@ export async function runStageAgent({
 		input,
 		schema: STAGE_SCHEMAS[st],
 		model,
+		signal,
+		onStream: (s) => onProgress({ type: 'stream', ...s }),
 		fetchFn
 	});
+	throwIfAborted(signal);
 
 	const chatReply = String(aiResult.data?.chat_reply ?? '').trim() || 'ดำเนินการอัปเดตข้อมูลแล้วครับ';
 	let artifact = aiResult.data?.artifact ?? {};
@@ -517,8 +525,11 @@ export async function runStageAgent({
  *   aspectRatio?: string | null,
  *   projectId?: number | string | null,
  *   intoProjectId?: number | string | null,
+ *   attachments?: Array<string | { src: string, name?: string }>,
  *   images?: string[],
  *   model?: string,
+ *   signal?: AbortSignal | null,
+ *   onProgress?: (event: any) => void,
  *   fetchFn?: typeof fetch
  * }} params
  * `projectId` continues an existing series; `intoProjectId` designs a brand-new
@@ -532,10 +543,14 @@ export async function architectSeriesFromIdea({
 	aspectRatio = null,
 	projectId = null,
 	intoProjectId = null,
+	attachments = [],
 	images = [],
 	model = DEFAULT_MODEL,
+	signal = null,
+	onProgress = () => {},
 	fetchFn = fetch
 }) {
+	throwIfAborted(signal);
 	const trimmedIdea = String(idea ?? '').trim();
 	if (!trimmedIdea) {
 		throw new Error('กรุณาระบุไอเดียเรื่องหรือแนวทางตอนใหม่');
@@ -577,10 +592,14 @@ export async function architectSeriesFromIdea({
 		instructions: request.instructions,
 		input: request.input,
 		schema: SERIES_FOUNDATION_SCHEMA,
+		attachments,
 		images,
 		model,
+		signal,
+		onStream: (s) => onProgress({ type: 'stream', ...s }),
 		fetchFn
 	});
+	throwIfAborted(signal);
 
 	const blueprint = aiResult.data ?? {};
 	let targetId = projectId;
@@ -613,6 +632,7 @@ export async function architectSeriesFromIdea({
  *   startStage?: number,
  *   model?: string,
  *   customDirection?: string,
+ *   signal?: AbortSignal | null,
  *   fetchFn?: typeof fetch,
  *   onProgress?: (event: any) => void
  * }} params
@@ -623,9 +643,11 @@ export async function runEpisodeAutopilot({
 	startStage = 1,
 	model = DEFAULT_MODEL,
 	customDirection = '',
+	signal = null,
 	fetchFn = fetch,
 	onProgress = () => {}
 }) {
+	throwIfAborted(signal);
 	const ep = getEpisodeById(db, episodeId);
 	if (!ep) {
 		throw new Error('ไม่พบตอน (Episode) ที่ระบุ');
@@ -642,6 +664,7 @@ export async function runEpisodeAutopilot({
 	let usedModel = model;
 
 	for (let st = normalizedStart; st <= 4; st++) {
+		throwIfAborted(signal);
 		const meta = STAGE_META.find((m) => m.stage === st) ?? STAGE_META[0];
 		onProgress({
 			type: 'stage_start',
@@ -653,7 +676,7 @@ export async function runEpisodeAutopilot({
 		// Step 1 (the script) is written by the Series Showrunner skill, which keeps
 		// the Bible as Canon and continues from the previous episode's notes.
 		if (st === 1) {
-			const written = await writeEpisodeScript({ db, episodeId: ep.id, direction, model, fetchFn });
+			const written = await writeEpisodeScript({ db, episodeId: ep.id, direction, model, signal, onProgress, fetchFn });
 			usedModel = written.model || usedModel;
 			stagesCompleted.push({ stage: 1, version: 1, shotCount: null });
 			onProgress({
@@ -680,6 +703,8 @@ export async function runEpisodeAutopilot({
 			stage: st,
 			message: `${basePrompt}${durationHint}${dirNote}`,
 			model,
+			signal,
+			onProgress,
 			fetchFn
 		});
 

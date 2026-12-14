@@ -12,17 +12,33 @@
 	 */
 	let { data, children } = $props();
 
-	const POLL_MS = 1500;
+	const POLL_MS = 800;
 
 	/** Live AI job state shared with the pages below. */
 	const live = $state({ job: /** @type {any} */ (null) });
 	setContext('studio-job', live);
+	let stopping = $state(false);
 
 	$effect(() => {
 		live.job = data.job ?? null;
 	});
 
 	let working = $derived(live.job?.status === 'running');
+
+	async function stopJob() {
+		if (!working || stopping) return;
+		stopping = true;
+		try {
+			const res = await fetch(`/api/studio/job?projectId=${data.project.id}`, { method: 'DELETE' });
+			const body = await res.json();
+			live.job = body.job ?? { ...(live.job ?? {}), status: 'cancelled', statusText: 'หยุดการทำงานแล้ว' };
+			await invalidateAll();
+		} catch {
+			// poll loop handles transient errors
+		} finally {
+			stopping = false;
+		}
+	}
 
 	$effect(() => {
 		const id = data.project.id;
@@ -84,10 +100,26 @@
 			{data.project.title}
 		</h1>
 		{#if working}
-			<a href={base} class="flex h-6 shrink-0 items-center gap-1.5 rounded-full border border-gh-done/40 px-2.5 text-[11px] text-gh-done-soft hover:bg-gh-done/10">
-				<span class="h-1.5 w-1.5 animate-pulse rounded-full bg-gh-done"></span>
-				AI กำลังทำงาน
-			</a>
+			<div class="flex shrink-0 items-center gap-1.5">
+				<a href={base} class="flex h-6 max-w-64 shrink-0 items-center gap-1.5 rounded-full border border-gh-done/40 px-2.5 text-[11px] text-gh-done-soft hover:bg-gh-done/10">
+					<span class="h-1.5 w-1.5 shrink-0 animate-pulse rounded-full bg-gh-done"></span>
+					<span class="truncate">
+						{live.job?.phase === 'thinking'
+							? 'AI กำลังคิด...'
+							: live.job?.activity || 'AI กำลังทำงาน'}
+					</span>
+				</a>
+				<button
+					type="button"
+					onclick={stopJob}
+					disabled={stopping}
+					class="inline-flex h-6 shrink-0 cursor-pointer items-center gap-1 rounded-full border border-gh-danger/40 bg-gh-danger-emphasis/10 px-2.5 text-[11px] font-medium text-gh-danger transition-colors hover:border-gh-danger hover:bg-gh-danger-emphasis hover:text-white disabled:opacity-50"
+					aria-label="หยุดการทำงานของ AI"
+				>
+					<Icon name={stopping ? 'loader' : 'square'} size={10} class={stopping ? 'animate-spin' : ''} />
+					{stopping ? 'กำลังหยุด' : 'หยุด'}
+				</button>
+			</div>
 		{/if}
 	</div>
 	<nav class="mt-1.5 flex h-9 items-stretch" aria-label="ส่วนของเรื่องนี้">

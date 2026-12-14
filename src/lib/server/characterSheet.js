@@ -1,6 +1,6 @@
 import sheetRules from '../skills/character-sheet.md?raw';
 import { getAssetById, getProjectById, listAssetsByProject, saveAssetSheetPrompt } from '#lib/server/db.js';
-import { DEFAULT_MODEL, callResponsesStructured } from '#lib/server/openai.js';
+import { DEFAULT_MODEL, callResponsesStructured, throwIfAborted } from '#lib/server/openai.js';
 
 /**
  * Character reference-sheet prompts, written by the AI from the rules in
@@ -75,9 +75,10 @@ export function buildSheetPromptRequest({ asset, parent = null, project, outfits
 
 /**
  * Write and save the reference-sheet prompt for a character or outfit.
- * @param {{ db: any, assetId: number | string, model?: string, fetchFn?: typeof fetch }} p
+ * @param {{ db: any, assetId: number | string, model?: string, signal?: AbortSignal | null, fetchFn?: typeof fetch }} p
  */
-export async function writeCharacterSheetPrompt({ db, assetId, model = DEFAULT_MODEL, fetchFn = fetch }) {
+export async function writeCharacterSheetPrompt({ db, assetId, model = DEFAULT_MODEL, signal = null, fetchFn = fetch }) {
+	throwIfAborted(signal);
 	const asset = getAssetById(db, assetId);
 	if (!asset) throw new Error('ไม่พบตัวละครนี้');
 	if (asset.asset_type !== 'character' && asset.asset_type !== 'outfit') {
@@ -89,7 +90,8 @@ export async function writeCharacterSheetPrompt({ db, assetId, model = DEFAULT_M
 	const outfits = all.filter((a) => a.asset_type === 'outfit' && a.parent_asset_id === asset.id);
 
 	const { instructions, input } = buildSheetPromptRequest({ asset, parent, project, outfits });
-	const ai = await callResponsesStructured({ db, instructions, input, schema: SHEET_PROMPT_SCHEMA, model, fetchFn });
+	const ai = await callResponsesStructured({ db, instructions, input, schema: SHEET_PROMPT_SCHEMA, model, signal, fetchFn });
+	throwIfAborted(signal);
 	let prompt = String(ai.data?.prompt ?? '').trim();
 	if (!prompt) throw new Error('AI ไม่ได้ส่ง Prompt กลับมา');
 	// Uploaded photos: the rules require this exact opening line.

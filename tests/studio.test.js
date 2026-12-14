@@ -262,4 +262,375 @@ describe('chat images and AI step timeline', () => {
 		expect(saved.meta.steps).toEqual([]);
 		expect(saved.meta.duration_ms).toBeGreaterThanOrEqual(0);
 	});
+
+	it('sends PDF as input_file, text/markdown as inline text, and images as input_image to Responses API', async () => {
+		const { mkdirSync, writeFileSync, rmSync } = await import('node:fs');
+		const { callResponsesStructured } = await import('#lib/server/openai.js');
+		const { DEFAULT_UPLOADS_DIR } = await import('#lib/server/uploads.js');
+		const db = createDatabase(':memory:');
+		saveOAuthTokens(db, {
+			access_token: 't',
+			refresh_token: 'r',
+			expires_at: Math.floor(Date.now() / 1000) + 3600,
+			has_plan_scope: 1
+		});
+		mkdirSync(DEFAULT_UPLOADS_DIR, { recursive: true });
+		const stamp = Date.now();
+		const pdfName = `test-brief-${stamp}.pdf`;
+		const mdName = `test-script-${stamp}.md`;
+		const pngName = `test-ref-${stamp}.png`;
+		writeFileSync(`${DEFAULT_UPLOADS_DIR}/${pdfName}`, Buffer.from('%PDF-1.4\n'));
+		writeFileSync(`${DEFAULT_UPLOADS_DIR}/${mdName}`, '\uFEFF# EP01\nพลอย: สวัสดี', 'utf8');
+		writeFileSync(`${DEFAULT_UPLOADS_DIR}/${pngName}`, Buffer.from([0x89, 0x50, 0x4e, 0x47]));
+
+		/** @type {any} */
+		let sent = null;
+		try {
+			await callResponsesStructured({
+				db,
+				instructions: 'x',
+				input: 'ช่วยวางเรื่องจากไฟล์แนบนี้',
+				schema: {
+					type: 'json_schema',
+					name: 't',
+					strict: true,
+					schema: { type: 'object', properties: {}, additionalProperties: false }
+				},
+				attachments: [
+					{ src: `/uploads/${pdfName}`, name: 'Story Bible.pdf' },
+					{ src: `/uploads/${mdName}`, name: 'script-ep1.md' },
+					{ src: `/uploads/${pngName}`, name: 'lead.png' },
+					{ src: '/uploads/../../etc/passwd', name: 'passwd' }
+				],
+				fetchFn: async (_url, init) => {
+					sent = JSON.parse(/** @type {string} */ (init?.body));
+					return new Response(JSON.stringify({ output_text: '{}' }), {
+						headers: { 'content-type': 'application/json' }
+					});
+				}
+			});
+		} finally {
+			rmSync(`${DEFAULT_UPLOADS_DIR}/${pdfName}`, { force: true });
+			rmSync(`${DEFAULT_UPLOADS_DIR}/${mdName}`, { force: true });
+			rmSync(`${DEFAULT_UPLOADS_DIR}/${pngName}`, { force: true });
+		}
+
+		const parts = sent.input[0].content;
+		expect(parts).toHaveLength(4);
+		expect(parts[0]).toEqual({ type: 'input_text', text: 'ช่วยวางเรื่องจากไฟล์แนบนี้' });
+		expect(parts[1]).toMatchObject({
+			type: 'input_file',
+			filename: 'Story Bible.pdf'
+		});
+		expect(parts[1].file_data).toMatch(/^data:application\/pdf;base64,/);
+		expect(parts[2]).toEqual({
+			type: 'input_text',
+			text: '[ไฟล์แนบ: script-ep1.md]\n# EP01\nพลอย: สวัสดี'
+		});
+		expect(parts[3].type).toBe('input_image');
+		expect(parts[3].image_url).toMatch(/^data:image\/png;base64,/);
+	});
+
+	it('passes mixed uploaded attachments into the chat turn, creates a document prompt when empty, and re-sends them on retry', async () => {
+		const { startChatTurn } = await import('#lib/server/jobs.js');
+		const db = createDatabase(':memory:');
+		const project = createProject(db, { title: 'ไฟล์แนบ' });
+		createEpisode(db, { project_id: project.id });
+		/** @type {any[]} */
+		const runs = [];
+		const run = /** @type {any} */ (
+			async (/** @type {any} */ args) => {
+				runs.push(args);
+				const { appendProjectMessage } = await import('#lib/server/db.js');
+				appendProjectMessage(db, {
+					project_id: args.projectId,
+					role: 'user',
+					content: args.message,
+					meta: { attachments: args.attachments, images: args.images }
+				});
+			}
+		);
+
+		const first = startChatTurn({
+			db,
+			projectId: project.id,
+			message: '',
+			attachments: [
+				{ src: '/uploads/1-story.pdf', name: 'Story.pdf' },
+				{ src: '/uploads/2-notes.txt', name: 'Notes.txt' },
+				{ src: '/uploads/3-cast.png', name: 'Cast.png' },
+				{ src: 'https://evil.example/a.pdf', name: 'evil.pdf' },
+				{ src: '/uploads/4-evil.html', name: 'evil.html' }
+			],
+			run
+		});
+		await first.done;
+
+		expect(runs[0].message).toContain('อ่านไฟล์ที่แนบมา');
+		expect(runs[0].images).toEqual(['/uploads/3-cast.png']);
+		expect(runs[0].attachments).toEqual([
+			{
+				src: '/uploads/1-story.pdf',
+				name: 'Story.pdf',
+				mimeType: 'application/pdf',
+				kind: 'file'
+			},
+			{
+				src: '/uploads/2-notes.txt',
+				name: 'Notes.txt',
+				mimeType: 'text/plain',
+				kind: 'file'
+			},
+			{
+				src: '/uploads/3-cast.png',
+				name: 'Cast.png',
+				mimeType: 'image/png',
+				kind: 'image'
+			}
+		]);
+
+		const again = startChatTurn({ db, projectId: project.id, retry: true, run });
+		await again.done;
+		expect(runs[1].attachments).toEqual(runs[0].attachments);
+		expect(runs[1].images).toEqual(['/uploads/3-cast.png']);
+		expect(runs[1].appendUser).toBe(false);
+	});
+});
+
+describe('Stop / Cancel AI jobs and AbortSignal propagation', () => {
+	it('cancelJob aborts in-flight run, marks timeline & status cancelled cleanly, and is race-safe against follow-up jobs', async () => {
+		const { cancelJob, getJob, isRunning, startStudioJob } = await import('#lib/server/jobs.js');
+		const { JobCancelledError } = await import('#lib/server/openai.js');
+		const db = createDatabase(':memory:');
+		const project = createProject(db, { title: 'ยกเลิกงาน' });
+
+		/** @type {AbortSignal | undefined} */
+		let capturedSignal;
+		/** @type {(err: any) => void} */
+		let rejectFirst = () => {};
+		const first = startStudioJob({
+			db,
+			projectId: project.id,
+			message: 'เขียนเรื่อง',
+			run: /** @type {any} */ (
+				({ signal }) => {
+					capturedSignal = signal;
+					return new Promise((_resolve, reject) => {
+						rejectFirst = reject;
+					});
+				}
+			)
+		});
+
+		expect(isRunning(project.id)).toBe(true);
+		expect(capturedSignal?.aborted).toBe(false);
+
+		const res = cancelJob(project.id);
+		expect(res.cancelled).toBe(true);
+		expect(capturedSignal?.aborted).toBe(true);
+		expect(isRunning(project.id)).toBe(false);
+
+		const afterCancel = getJob(project.id);
+		expect(afterCancel).toMatchObject({
+			status: 'cancelled',
+			code: 'CANCELLED',
+			error: null
+		});
+		expect(afterCancel?.timeline.at(-1)?.status).toBe('cancelled');
+
+		// Start a second job before the first promise settles; settling the first must not overwrite the second.
+		/** @type {() => void} */
+		let resolveSecond = () => {};
+		const second = startStudioJob({
+			db,
+			projectId: project.id,
+			message: 'ทำต่อใหม่',
+			run: /** @type {any} */ (
+				() =>
+					new Promise((resolve) => {
+						resolveSecond = () => resolve({ message: null });
+					})
+			)
+		});
+
+		rejectFirst(new JobCancelledError());
+		await first.done;
+		expect(getJob(project.id)?.status).toBe('running');
+
+		resolveSecond();
+		await second.done;
+		expect(getJob(project.id)?.status).toBe('done');
+	});
+
+	it('cancelJob prevents a cancelled single job from ever becoming error status on rejection', async () => {
+		const { cancelJob, getJob, startStudioJob } = await import('#lib/server/jobs.js');
+		const { JobCancelledError } = await import('#lib/server/openai.js');
+		const db = createDatabase(':memory:');
+		const project = createProject(db, { title: 'หยุดเดี่ยว' });
+
+		const { done } = startStudioJob({
+			db,
+			projectId: project.id,
+			message: 'ลองหยุด',
+			run: /** @type {any} */ (
+				({ signal }) =>
+					new Promise((_resolve, reject) => {
+						signal.addEventListener('abort', () => reject(new JobCancelledError()));
+					})
+			)
+		});
+
+		cancelJob(project.id);
+		await done;
+		expect(getJob(project.id)).toMatchObject({
+			status: 'cancelled',
+			code: 'CANCELLED',
+			error: null
+		});
+	});
+
+	it('callResponsesStructured throws JobCancelledError on AbortSignal and stops multi-episode production immediately', async () => {
+		const { callResponsesStructured, JobCancelledError } = await import('#lib/server/openai.js');
+		const { runStudioTurn } = await import('#lib/server/studio.js');
+		const db = createDatabase(':memory:');
+		saveOAuthTokens(db, {
+			access_token: 'tok',
+			refresh_token: 'ref',
+			expires_at: Math.floor(Date.now() / 1000) + 3600,
+			has_plan_scope: 1
+		});
+
+		// Pre-aborted signal makes zero network calls
+		const preController = new AbortController();
+		preController.abort();
+		let fetchCalls = 0;
+		await expect(
+			callResponsesStructured({
+				db,
+				instructions: 'sys',
+				input: 'user',
+				schema: { type: 'json_schema', name: 't', strict: true, schema: { type: 'object', properties: {}, additionalProperties: false } },
+				signal: preController.signal,
+				fetchFn: async () => {
+					fetchCalls += 1;
+					return new Response('{}');
+				}
+			})
+		).rejects.toThrow(JobCancelledError);
+		expect(fetchCalls).toBe(0);
+
+		// Abort mid-turn while producing missing episodes: stops after EP 1 without calling Stage calls for EP 2
+		const project = createProject(db, { title: 'สองตอน' });
+		createEpisode(db, { project_id: project.id, episode_number: 1, title: 'ตอน 1', raw_script: 'คิน: หนึ่ง' });
+		createEpisode(db, { project_id: project.id, episode_number: 2, title: 'ตอน 2', raw_script: 'คิน: สอง' });
+
+		const midController = new AbortController();
+		/** @type {string[]} */
+		const events = [];
+		let networkCount = 0;
+
+		const studioFetch = async () => {
+			networkCount += 1;
+			if (networkCount === 1) {
+				// Planner chooses produce_all_episodes
+				return new Response(
+					JSON.stringify({
+						model: 'gpt-6.2-sol',
+						output_text: JSON.stringify({
+							action: 'produce_all_episodes',
+							summary_plan: 'ผลิตทุกตอน',
+							assistant_reply: 'เริ่มผลิต',
+							target_episode_number: 1,
+							suggestions: [],
+							asset_updates: [],
+							script_update: { has_update: false, title: '', scene_lighting_override: '', raw_script: '' },
+							remove_shot_orders: [],
+							shot_edits: [],
+							next_episode_idea: '',
+							auto_produce_next_episode: false
+						})
+					}),
+					{ headers: { 'content-type': 'application/json' } }
+				);
+			}
+			// Simulate user pressing Stop during EP 1 Stage 2
+			midController.abort();
+			const abortErr = new Error('The operation was aborted');
+			abortErr.name = 'AbortError';
+			throw abortErr;
+		};
+
+		await expect(
+			runStudioTurn({
+				db,
+				projectId: project.id,
+				message: 'ทำต่อให้ครบทุกตอน',
+				signal: midController.signal,
+				fetchFn: /** @type {any} */ (studioFetch),
+				onProgress: (evt) => {
+					if (evt.type === 'episode_start') events.push(`ep:${evt.episodeNumber}`);
+				}
+			})
+		).rejects.toThrow(JobCancelledError);
+
+		expect(events).toEqual(['ep:1']);
+		expect(networkCount).toBe(2);
+	});
+
+	it('startStudioJob tracks live stream thinking, substeps, activity, chars, and marks substeps done on completion', async () => {
+		const { getJob, startStudioJob } = await import('#lib/server/jobs.js');
+		const { appendProjectMessage } = await import('#lib/server/db.js');
+		const db = createDatabase(':memory:');
+		const project = createProject(db, { title: 'สตรีมสด' });
+
+		const { done } = startStudioJob({
+			db,
+			projectId: project.id,
+			message: 'สร้างเรื่อง',
+			newSeries: true,
+			run: /** @type {any} */ (
+				async ({ onProgress }) => {
+					onProgress({ type: 'stream', phase: 'thinking', thinking: 'กำลังวางโครงปมหลัก', at: 1000 });
+					const midThinking = getJob(project.id);
+					expect(midThinking?.phase).toBe('thinking');
+					expect(midThinking?.thinking).toBe('กำลังวางโครงปมหลัก');
+					expect(midThinking?.timeline.at(-1)?.thinking).toBe('กำลังวางโครงปมหลัก');
+
+					onProgress({
+						type: 'stream',
+						phase: 'writing',
+						activity: 'ออกแบบตัวละคร ฉาก และพร็อพ (3 รายการ)',
+						substeps: [
+							{ id: 'title', label: 'ตั้งชื่อเรื่อง "สตรีมสด"', status: 'done' },
+							{ id: 'assets', label: 'ออกแบบตัวละคร ฉาก และพร็อพ (3 รายการ)', status: 'running' }
+						],
+						chars: 1240,
+						at: 2000
+					});
+					const midWriting = getJob(project.id);
+					expect(midWriting?.phase).toBe('writing');
+					expect(midWriting?.activity).toBe('ออกแบบตัวละคร ฉาก และพร็อพ (3 รายการ)');
+					expect(midWriting?.statusText).toBe('ออกแบบตัวละคร ฉาก และพร็อพ (3 รายการ)');
+					expect(midWriting?.chars).toBe(1240);
+					expect(midWriting?.lastChunkAt).toBe(2000);
+					expect(midWriting?.timeline.at(-1)?.substeps).toHaveLength(2);
+
+					const message = appendProjectMessage(db, {
+						project_id: project.id,
+						role: 'assistant',
+						content: 'เรียบร้อย',
+						meta: { steps: [] }
+					});
+					return { message };
+				}
+			)
+		});
+
+		await done;
+		const finished = getJob(project.id);
+		expect(finished?.status).toBe('done');
+		expect(finished?.timeline.at(-1)?.substeps?.every((s) => s.status === 'done')).toBe(true);
+		const saved = listProjectMessages(db, project.id).at(-1);
+		expect(saved.meta.timeline.at(-1)?.thinking).toBe('กำลังวางโครงปมหลัก');
+	});
 });

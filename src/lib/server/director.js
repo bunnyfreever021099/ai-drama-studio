@@ -12,6 +12,7 @@ import {
 	upsertStageArtifact
 } from '#lib/server/db.js';
 import { normalizeDurationSeconds } from '#lib/utils/speechTimer.js';
+import { throwIfAborted } from '#lib/server/openai.js';
 
 /** @typedef {import('#lib/types.js').Asset} Asset */
 /** @typedef {import('#lib/types.js').Shot} Shot */
@@ -131,7 +132,10 @@ export const DIRECTOR_PLAN_SCHEMA = {
  *   episode: any,
  *   plan: any,
  *   message: string,
+ *   attachments?: Array<string | { src: string, name?: string }>,
+ *   images?: string[],
  *   model: string,
+ *   signal?: AbortSignal | null,
  *   fetchFn?: typeof fetch,
  *   onProgress?: (event: Record<string, any>) => void
  * }} params
@@ -142,10 +146,14 @@ export async function applyDirectorPlan({
 	episode,
 	plan,
 	message,
+	attachments = [],
+	images = [],
 	model,
+	signal = null,
 	fetchFn = fetch,
 	onProgress = () => {}
 }) {
+	throwIfAborted(signal);
 	const action = String(plan.action || 'chat_only');
 	/** @type {string[]} */
 	const steps = [];
@@ -290,6 +298,7 @@ export async function applyDirectorPlan({
 			startStage: hasScriptNow ? 2 : 1,
 			model,
 			customDirection: message,
+			signal,
 			fetchFn,
 			onProgress
 		});
@@ -297,13 +306,18 @@ export async function applyDirectorPlan({
 		const shotCount = Array.isArray(autopilotRes.shots) ? autopilotRes.shots.length : 0;
 		steps.push(`สร้างครบ ${shotCount} ช็อต & Prompt 3 ช่อง`);
 	} else if (action === 'create_next_episode') {
+		throwIfAborted(signal);
 		const nextIdea = String(plan.next_episode_idea || message).trim();
 		const created = await architectSeriesFromIdea({
 			db,
 			projectId: project.id,
 			idea: nextIdea,
 			episodeCount: null,
+			attachments,
+			images,
 			model,
+			signal,
+			onProgress,
 			fetchFn
 		});
 		const nextEp = created.episodes[0] ?? null;
@@ -324,6 +338,7 @@ export async function applyDirectorPlan({
 					startStage: String(nextEp.raw_script ?? '').trim() ? 2 : 1,
 					model,
 					customDirection: nextIdea,
+					signal,
 					fetchFn,
 					onProgress
 				});
