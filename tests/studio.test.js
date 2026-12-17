@@ -633,4 +633,106 @@ describe('Stop / Cancel AI jobs and AbortSignal propagation', () => {
 		const saved = listProjectMessages(db, project.id).at(-1);
 		expect(saved.meta.timeline.at(-1)?.thinking).toBe('กำลังวางโครงปมหลัก');
 	});
+
+	it('parseSlashCommand resolves /command prefixes and runStudioTurn injects the requested skill', async () => {
+		const { parseSlashCommand } = await import('#lib/skills/commands.js');
+		const { runStudioTurn } = await import('#lib/server/studio.js');
+		expect(parseSlashCommand('/prompt แก้ช็อต 2')).toMatchObject({
+			command: '/prompt',
+			skillFile: '04-prompt-engineer.md',
+			rest: 'แก้ช็อต 2'
+		});
+		expect(parseSlashCommand('/unknown test')).toBeNull();
+
+		const db = createDatabase(':memory:');
+		saveOAuthTokens(db, {
+			access_token: 'tok',
+			refresh_token: 'ref',
+			expires_at: Math.floor(Date.now() / 1000) + 3600,
+			has_plan_scope: 1
+		});
+		const project = createProject(db, { title: 'Slash Skill' });
+		createEpisode(db, { project_id: project.id, episode_number: 1, title: 'EP1', raw_script: 'คิน: สวัสดี' });
+
+		/** @type {any} */
+		let capturedBody = null;
+		await runStudioTurn({
+			db,
+			projectId: project.id,
+			message: '/prompt เขียน prompt ให้กระชับ',
+			fetchFn: async (_url, init) => {
+				capturedBody = JSON.parse(String(init?.body ?? '{}'));
+				return new Response(
+					JSON.stringify({
+						model: 'gpt-6.2-sol',
+						output_text: JSON.stringify({
+							action: 'chat_only',
+							summary_plan: 'ตอบตาม Prompt Engineer',
+							assistant_reply: 'เรียบร้อย',
+							target_episode_number: 1,
+							suggestions: [],
+							asset_updates: [],
+							script_update: { has_update: false, title: '', scene_lighting_override: '', raw_script: '' },
+							remove_shot_orders: [],
+							shot_edits: [],
+							next_episode_idea: '',
+							auto_produce_next_episode: false
+						})
+					}),
+					{ headers: { 'content-type': 'application/json' } }
+				);
+			}
+		});
+
+		expect(capturedBody.instructions).toContain('คำสั่ง Skill ที่ผู้ใช้ระบุ (/prompt · Prompt Engineer (Stage 4))');
+		expect(capturedBody.instructions).toContain('Gemini Omni 1.2 Flash');
+	});
+
+	it('clearProjectMessages resets chat session while preserving story, episodes, and assets', async () => {
+		const { appendProjectMessage, clearProjectMessages, getProjectById, listEpisodesByProject } = await import('#lib/server/db.js');
+		const db = createDatabase(':memory:');
+		const project = createProject(db, { title: 'Keep Story' });
+		createEpisode(db, { project_id: project.id, episode_number: 1, title: 'EP1' });
+		appendProjectMessage(db, { project_id: project.id, role: 'user', content: 'สวัสดี' });
+		expect(listProjectMessages(db, project.id)).toHaveLength(1);
+
+		clearProjectMessages(db, project.id);
+		expect(listProjectMessages(db, project.id)).toHaveLength(0);
+		expect(getProjectById(db, project.id)?.title).toBe('Keep Story');
+		expect(listEpisodesByProject(db, project.id)).toHaveLength(1);
+	});
+
+	it('archiveProjectChatSession and resumeProjectChatSession switch sessions without losing messages', async () => {
+		const {
+			appendProjectMessage,
+			archiveProjectChatSession,
+			listProjectChatSessions,
+			resumeProjectChatSession
+		} = await import('#lib/server/db.js');
+		const db = createDatabase(':memory:');
+		const project = createProject(db, { title: 'Sessions' });
+
+		appendProjectMessage(db, { project_id: project.id, role: 'user', content: 'รอบแรก: วางโครงเรื่อง' });
+		appendProjectMessage(db, { project_id: project.id, role: 'assistant', content: 'รับทราบครับ' });
+
+		const archived1 = archiveProjectChatSession(db, project.id);
+		expect(archived1?.title).toBe('รอบแรก: วางโครงเรื่อง');
+		expect(listProjectMessages(db, project.id)).toHaveLength(0);
+
+		appendProjectMessage(db, { project_id: project.id, role: 'user', content: 'รอบสอง: แก้ EP 2' });
+		const sessions = listProjectChatSessions(db, project.id);
+		expect(sessions).toHaveLength(1);
+
+		const resumed = resumeProjectChatSession(db, project.id, sessions[0].id);
+		expect(resumed?.message_count).toBe(2);
+		expect(listProjectMessages(db, project.id).map((m) => m.content)).toEqual([
+			'รอบแรก: วางโครงเรื่อง',
+			'รับทราบครับ'
+		]);
+
+		// The second session was automatically archived before switching back
+		const afterSwitch = listProjectChatSessions(db, project.id);
+		expect(afterSwitch).toHaveLength(1);
+		expect(afterSwitch[0].title).toBe('รอบสอง: แก้ EP 2');
+	});
 });

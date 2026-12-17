@@ -90,7 +90,19 @@ export async function writeCharacterSheetPrompt({ db, assetId, model = DEFAULT_M
 	const outfits = all.filter((a) => a.asset_type === 'outfit' && a.parent_asset_id === asset.id);
 
 	const { instructions, input } = buildSheetPromptRequest({ asset, parent, project, outfits });
-	const ai = await callResponsesStructured({ db, instructions, input, schema: SHEET_PROMPT_SCHEMA, model, signal, fetchFn });
+	const refImages = [asset.image_path, parent?.image_path].filter(
+		(p, idx, arr) => typeof p === 'string' && p.startsWith('/uploads/') && arr.indexOf(p) === idx
+	);
+	const ai = await callResponsesStructured({
+		db,
+		instructions,
+		input,
+		schema: SHEET_PROMPT_SCHEMA,
+		images: refImages,
+		model,
+		signal,
+		fetchFn
+	});
 	throwIfAborted(signal);
 	let prompt = String(ai.data?.prompt ?? '').trim();
 	if (!prompt) throw new Error('AI ไม่ได้ส่ง Prompt กลับมา');

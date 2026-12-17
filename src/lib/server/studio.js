@@ -1,4 +1,11 @@
 import aiDirectorSkill from '../skills/00-ai-director.md?raw';
+import seriesShowrunnerSkill from '../skills/00-series-showrunner.md?raw';
+import showrunnerSkill from '../skills/01-showrunner.md?raw';
+import actingCoachSkill from '../skills/02-acting-coach.md?raw';
+import cinematographerSkill from '../skills/03-cinematographer.md?raw';
+import promptEngineerSkill from '../skills/04-prompt-engineer.md?raw';
+import characterSheetSkill from '../skills/character-sheet.md?raw';
+import { parseSlashCommand } from '#lib/skills/commands.js';
 import { architectSeriesFromIdea, runEpisodeAutopilot } from '#lib/server/agents.js';
 import { DIRECTOR_PLAN_SCHEMA, applyDirectorPlan } from '#lib/server/director.js';
 import {
@@ -16,6 +23,16 @@ import { DEFAULT_MODEL, callResponsesStructured, isAbortError, throwIfAborted } 
 import { resolveAssetDescriptions } from '#lib/server/prompts.js';
 
 /** @typedef {import('#lib/types.js').StudioDb} StudioDb */
+
+const SKILL_BY_FILE = /** @type {Record<string, string>} */ ({
+	'00-ai-director.md': aiDirectorSkill,
+	'00-series-showrunner.md': seriesShowrunnerSkill,
+	'01-showrunner.md': showrunnerSkill,
+	'02-acting-coach.md': actingCoachSkill,
+	'03-cinematographer.md': cinematographerSkill,
+	'04-prompt-engineer.md': promptEngineerSkill,
+	'character-sheet.md': characterSheetSkill
+});
 
 const STUDIO_ADDENDUM = `
 
@@ -291,9 +308,22 @@ export async function runStudioTurn({
 	throwIfAborted(signal);
 	onProgress({ type: 'status', message: 'กำลังคิดว่าจะปรับตรงไหน...' });
 
+	const assetImages = assets
+		.filter((/** @type {any} */ a) => typeof a.image_path === 'string' && a.image_path.startsWith('/uploads/'))
+		.slice(0, 6)
+		.map((/** @type {any} */ a) => a.image_path);
+	const combinedImages = [...new Set([...imageSrcs, ...assetImages])];
+
+	const slash = parseSlashCommand(text);
+	const effectiveMessage = slash?.rest || text;
+	const slashSkillPrompt =
+		slash && SKILL_BY_FILE[slash.skillFile] && slash.skillFile !== '00-ai-director.md'
+			? `\n\n---\n\n## คำสั่ง Skill ที่ผู้ใช้ระบุ (${slash.command} · ${slash.label})\nให้ยึดแนวทางและกฎจาก Skill ด้านล่างนี้เป็นหลักในการตอบและทำงานรอบนี้:\n\n${SKILL_BY_FILE[slash.skillFile]}`
+			: '';
+
 	const aiResult = await callResponsesStructured({
 		db,
-		instructions: aiDirectorSkill + STUDIO_ADDENDUM,
+		instructions: aiDirectorSkill + STUDIO_ADDENDUM + slashSkillPrompt,
 		input: buildStudioContextInput({
 			project,
 			assets,
@@ -301,11 +331,11 @@ export async function runStudioTurn({
 			focus,
 			focusShots,
 			history,
-			userMessage: text
+			userMessage: effectiveMessage
 		}),
 		schema: STUDIO_PLAN_SCHEMA,
 		attachments: files,
-		images: imageSrcs,
+		images: combinedImages,
 		model,
 		signal,
 		onStream: (s) => onProgress({ type: 'stream', ...s }),

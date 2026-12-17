@@ -6,6 +6,7 @@
 	import Icon from '#lib/components/Icon.svelte';
 	import ImageViewer from '#lib/components/ImageViewer.svelte';
 	import Markdown from '#lib/components/Markdown.svelte';
+	import { SKILL_COMMANDS } from '#lib/skills/commands.js';
 
 	/**
 	 * The conversation with the AI Director. With no project it is the "new story"
@@ -46,6 +47,45 @@
 	let dragging = $state(false);
 	let viewing = $state(/** @type {string | null} */ (null));
 	let stopping = $state(false);
+	let slashDismissed = $state(false);
+	let slashIndex = $state(0);
+	let resumeOpen = $state(false);
+	let resumeLoading = $state(false);
+	/** @type {Array<{ id: number, title: string, message_count: number, created_at: string }>} */
+	let resumeSessions = $state([]);
+	/** @type {HTMLDialogElement | null} */
+	let resumeDialog = $state(null);
+
+	$effect(() => {
+		if (!resumeDialog) return;
+		if (resumeOpen && !resumeDialog.open) resumeDialog.showModal();
+		if (!resumeOpen && resumeDialog.open) resumeDialog.close();
+	});
+
+	let slashQuery = $derived.by(() => {
+		const m = /^(\/[a-zA-Z0-9_-]*)$/.exec(draft.trimStart());
+		return m ? m[1].toLowerCase() : null;
+	});
+	let slashMatches = $derived(
+		slashQuery && !slashDismissed
+			? SKILL_COMMANDS.filter(
+					(s) => s.command.startsWith(slashQuery) || s.label.toLowerCase().includes(slashQuery.slice(1))
+				)
+			: []
+	);
+
+	$effect(() => {
+		void draft;
+		slashDismissed = false;
+		slashIndex = 0;
+	});
+
+	/** @param {string} cmd */
+	function pickSlashCommand(cmd) {
+		draft = `${cmd} `;
+		slashDismissed = true;
+		tick().then(() => input?.focus());
+	}
 
 	let job = $derived(live.job);
 	let auth = $derived(page.data.authStatus ?? {});
@@ -220,6 +260,17 @@
 		const files = opts.text ? [] : readyAttachments;
 		const images = files.filter((f) => f.kind === 'image').map((f) => f.src);
 		if ((!text && !files.length && !opts.retry) || sending || working || uploading) return;
+
+		if (text.toLowerCase() === '/resume') {
+			if (!project) {
+				sendError = 'กรุณาเปิดเรื่องที่ต้องการก่อนใช้คำสั่ง /resume';
+				return;
+			}
+			draft = '';
+			await openResumePicker();
+			return;
+		}
+
 		sending = true;
 		sendError = '';
 		try {
@@ -241,6 +292,11 @@
 				for (const a of attachments) if (a.preview) URL.revokeObjectURL(a.preview);
 				attachments = [];
 			}
+			if (body.cleared) {
+				live.job = null;
+				await invalidateAll();
+				return;
+			}
 			live.job = { status: 'running', statusText: 'กำลังเริ่ม', steps: [], timeline: [], startedAt: Date.now() };
 			if (project?.id === body.projectId) await invalidateAll();
 			else await goto(`/studio/${body.projectId}`);
@@ -254,9 +310,74 @@
 
 	/** @param {KeyboardEvent} e */
 	function onKey(e) {
+		if (slashMatches.length) {
+			if (e.key === 'ArrowDown') {
+				e.preventDefault();
+				slashIndex = (slashIndex + 1) % slashMatches.length;
+				return;
+			}
+			if (e.key === 'ArrowUp') {
+				e.preventDefault();
+				slashIndex = (slashIndex - 1 + slashMatches.length) % slashMatches.length;
+				return;
+			}
+			if (e.key === 'Tab' || (e.key === 'Enter' && !e.shiftKey && !e.isComposing)) {
+				e.preventDefault();
+				const chosen = slashMatches[slashIndex] ?? slashMatches[0];
+				if (chosen) pickSlashCommand(chosen.command);
+				return;
+			}
+			if (e.key === 'Escape') {
+				e.preventDefault();
+				slashDismissed = true;
+				return;
+			}
+		}
 		if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
 			e.preventDefault();
 			send();
+		}
+	}
+
+	async function openResumePicker() {
+		if (!project) return;
+		resumeLoading = true;
+		resumeOpen = true;
+		sendError = '';
+		try {
+			const res = await fetch(`/api/studio/chat?projectId=${project.id}`);
+			const body = await res.json();
+			if (!res.ok) throw new Error(body.error || 'โหลดรายการแชตเดิมไม่สำเร็จ');
+			resumeSessions = body.sessions ?? [];
+		} catch (err) {
+			sendError = err instanceof Error ? err.message : 'โหลดรายการแชตเดิมไม่สำเร็จ';
+			resumeOpen = false;
+		} finally {
+			resumeLoading = false;
+		}
+	}
+
+	/** @param {number} sessionId */
+	async function resumeSession(sessionId) {
+		if (!project || sending || working) return;
+		sending = true;
+		sendError = '';
+		try {
+			const res = await fetch('/api/studio/chat', {
+				method: 'POST',
+				headers: { 'content-type': 'application/json' },
+				body: JSON.stringify({ projectId: project.id, resumeSessionId: sessionId })
+			});
+			const body = await res.json();
+			if (!res.ok) throw new Error(body.error || 'สลับแชตไม่สำเร็จ');
+			resumeOpen = false;
+			live.job = null;
+			await invalidateAll();
+		} catch (err) {
+			sendError = err instanceof Error ? err.message : 'สลับแชตไม่สำเร็จ';
+		} finally {
+			sending = false;
+			input?.focus();
 		}
 	}
 
@@ -446,6 +567,29 @@
 			{#if sendError}
 				<p role="alert" class="mb-2 text-xs text-gh-danger">{sendError}</p>
 			{/if}
+			{#if slashMatches.length}
+				<div
+					role="listbox"
+					aria-label="เลือก Skill ด้วยคำสั่ง /"
+					class="mb-2 overflow-hidden rounded-lg border border-gh-border bg-gh-elevated shadow-lg"
+				>
+					{#each slashMatches as item, i (item.command)}
+						<button
+							type="button"
+							role="option"
+							aria-selected={i === slashIndex}
+							onclick={() => pickSlashCommand(item.command)}
+							class="flex w-full items-baseline gap-2.5 px-3 py-2 text-left text-xs transition-colors {i === slashIndex
+								? 'bg-gh-accent-emphasis/20 text-gh-fg'
+								: 'text-gh-fg-soft hover:bg-gh-subtle'}"
+						>
+							<span class="shrink-0 font-mono font-semibold text-gh-accent-soft">{item.command}</span>
+							<span class="shrink-0 font-medium text-gh-fg">{item.label}</span>
+							<span class="min-w-0 flex-1 truncate text-[11px] text-gh-fg-muted">{item.description}</span>
+						</button>
+					{/each}
+				</div>
+			{/if}
 			<form
 				onsubmit={(e) => {
 					e.preventDefault();
@@ -577,3 +721,46 @@
 </section>
 
 <ImageViewer src={viewing} onClose={() => (viewing = null)} />
+
+<dialog
+	bind:this={resumeDialog}
+	onclose={() => (resumeOpen = false)}
+	onclick={(e) => e.target === resumeDialog && (resumeOpen = false)}
+	aria-label="เลือก Session แชตเดิม"
+	class="m-auto w-[min(34rem,92vw)]"
+>
+	<div class="flex items-center gap-2 border-b border-gh-border-muted px-4 py-3">
+		<p class="min-w-0 flex-1 truncate text-sm font-semibold text-gh-fg">เลือก Session แชตเดิม</p>
+		<button type="button" class="gh-btn px-2" onclick={() => (resumeOpen = false)} aria-label="ปิด">
+			<Icon name="x" size={14} />
+		</button>
+	</div>
+	<div class="max-h-[65vh] overflow-y-auto p-3">
+		{#if resumeLoading}
+			<div class="flex items-center justify-center gap-2 py-8 text-xs text-gh-fg-muted">
+				<Icon name="loader" size={14} class="animate-spin" /> กำลังโหลดประวัติแชต...
+			</div>
+		{:else if !resumeSessions.length}
+			<p class="py-8 text-center text-xs text-gh-fg-muted">ยังไม่มี Session แชตก่อนหน้า (ใช้ /new เพื่อเก็บแชตปัจจุบันแล้วเริ่มใหม่)</p>
+		{:else}
+			<ul class="space-y-1.5">
+				{#each resumeSessions as s (s.id)}
+					<li>
+						<button
+							type="button"
+							disabled={sending}
+							onclick={() => resumeSession(s.id)}
+							class="flex w-full cursor-pointer items-center justify-between gap-3 rounded-md border border-gh-border-muted bg-gh-canvas px-3 py-2.5 text-left transition-colors hover:border-gh-border-hover hover:bg-gh-subtle disabled:opacity-50"
+						>
+							<div class="min-w-0 flex-1">
+								<p class="truncate text-xs font-medium text-gh-fg">{s.title}</p>
+								<p class="mt-0.5 text-[11px] text-gh-fg-subtle">{s.message_count} ข้อความ · {s.created_at}</p>
+							</div>
+							<Icon name="arrow-right" size={13} class="shrink-0 text-gh-fg-muted" />
+						</button>
+					</li>
+				{/each}
+			</ul>
+		{/if}
+	</div>
+</dialog>

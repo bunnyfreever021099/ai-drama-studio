@@ -168,6 +168,17 @@ export function createDatabase(dbPath = DEFAULT_DB_PATH) {
 			created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
 			FOREIGN KEY (project_id) REFERENCES projects(id) ON DELETE CASCADE
 		);
+
+		-- 11. Archived chat sessions per project (for /new and /resume)
+		CREATE TABLE IF NOT EXISTS project_chat_sessions (
+			id INTEGER PRIMARY KEY AUTOINCREMENT,
+			project_id INTEGER NOT NULL,
+			title TEXT NOT NULL,
+			messages_json TEXT NOT NULL,
+			message_count INTEGER NOT NULL DEFAULT 0,
+			created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+			FOREIGN KEY (project_id) REFERENCES projects(id) ON DELETE CASCADE
+		);
 	`);
 
 	migrateAssetsTableForProps(db);
@@ -233,6 +244,7 @@ function migrateStoryFoundationColumns(db) {
 	const ep = columns('episodes');
 	if (!ep.has('outline')) db.exec('ALTER TABLE episodes ADD COLUMN outline TEXT');
 	if (!ep.has('continuity_md')) db.exec('ALTER TABLE episodes ADD COLUMN continuity_md TEXT');
+	if (!ep.has('storyboard_images_json')) db.exec('ALTER TABLE episodes ADD COLUMN storyboard_images_json TEXT');
 }
 
 /**
@@ -841,12 +853,25 @@ export function updateEpisode(db, episodeId, data) {
 	const outline = data.outline !== undefined ? String(data.outline ?? '') : existing.outline;
 	const continuity =
 		data.continuity_md !== undefined ? String(data.continuity_md ?? '') : existing.continuity_md;
+	const storyboardImagesJson =
+		data.storyboard_images !== undefined
+			? JSON.stringify(data.storyboard_images ?? {})
+			: existing.storyboard_images_json ?? null;
 
 	db.prepare(
 		`UPDATE episodes
-		 SET episode_number = ?, title = ?, raw_script = ?, scene_lighting_override = ?, outline = ?, continuity_md = ?
+		 SET episode_number = ?, title = ?, raw_script = ?, scene_lighting_override = ?, outline = ?, continuity_md = ?, storyboard_images_json = ?
 		 WHERE id = ?`
-	).run(episodeNumber, title, rawScript, lightingOverride, outline ?? null, continuity ?? null, Number(episodeId));
+	).run(
+		episodeNumber,
+		title,
+		rawScript,
+		lightingOverride,
+		outline ?? null,
+		continuity ?? null,
+		storyboardImagesJson,
+		Number(episodeId)
+	);
 
 	return getEpisodeById(db, episodeId);
 }
@@ -1436,6 +1461,110 @@ export function appendProjectMessage(db, data) {
 	return hydrateProjectMessage(
 		db.prepare('SELECT * FROM project_messages WHERE id = ?').get(info.lastInsertRowid)
 	);
+}
+
+/**
+ * Clear all chat messages for a story without deleting its Bible, episodes, shots, or assets.
+ * @param {StudioDb} db
+ * @param {number | string} projectId
+ */
+export function clearProjectMessages(db, projectId) {
+	db.prepare('DELETE FROM project_messages WHERE project_id = ?').run(Number(projectId));
+}
+
+/**
+ * Archive the current chat messages of a project into `project_chat_sessions` and clear the active thread.
+ * @param {StudioDb} db
+ * @param {number | string} projectId
+ */
+export function archiveProjectChatSession(db, projectId) {
+	const id = Number(projectId);
+	const current = listProjectMessages(db, id, 500);
+	if (!current.length) return null;
+
+	const firstUser = current.find((/** @type {any} */ m) => m.role === 'user');
+	const rawTitle = String(firstUser?.content ?? current[0]?.content ?? '').replace(/\s+/g, ' ').trim();
+	const title = rawTitle ? (rawTitle.length > 60 ? `${rawTitle.slice(0, 60)}…` : rawTitle) : 'แชตเดิม';
+
+	const tx = db.transaction(() => {
+		const info = db
+			.prepare(
+				`INSERT INTO project_chat_sessions (project_id, title, messages_json, message_count)
+				 VALUES (?, ?, ?, ?)`
+			)
+			.run(
+				id,
+				title,
+				JSON.stringify(
+					current.map((/** @type {any} */ m) => ({
+						role: m.role,
+						content: m.content,
+						meta: m.meta ?? null,
+						model: m.model ?? null,
+						created_at: m.created_at ?? null
+					}))
+				),
+				current.length
+			);
+		db.prepare('DELETE FROM project_messages WHERE project_id = ?').run(id);
+		return db.prepare('SELECT id, project_id, title, message_count, created_at FROM project_chat_sessions WHERE id = ?').get(info.lastInsertRowid);
+	});
+	return tx();
+}
+
+/**
+ * List archived chat sessions for a project, newest first.
+ * @param {StudioDb} db
+ * @param {number | string} projectId
+ */
+export function listProjectChatSessions(db, projectId) {
+	return db
+		.prepare(
+			`SELECT id, project_id, title, message_count, created_at
+			 FROM project_chat_sessions
+			 WHERE project_id = ?
+			 ORDER BY id DESC`
+		)
+		.all(Number(projectId));
+}
+
+/**
+ * Switch back to an archived chat session, archiving the current active session first if non-empty.
+ * @param {StudioDb} db
+ * @param {number | string} projectId
+ * @param {number | string} sessionId
+ */
+export function resumeProjectChatSession(db, projectId, sessionId) {
+	const pid = Number(projectId);
+	const sid = Number(sessionId);
+	const target = /** @type {any} */ (
+		db.prepare('SELECT * FROM project_chat_sessions WHERE id = ? AND project_id = ?').get(sid, pid)
+	);
+	if (!target) return null;
+
+	const restored = safeParseJson(target.messages_json);
+	if (!Array.isArray(restored)) return null;
+
+	const tx = db.transaction(() => {
+		archiveProjectChatSession(db, pid);
+		db.prepare('DELETE FROM project_chat_sessions WHERE id = ? AND project_id = ?').run(sid, pid);
+		const insert = db.prepare(
+			`INSERT INTO project_messages (project_id, role, content, meta_json, model, created_at)
+			 VALUES (?, ?, ?, ?, ?, COALESCE(?, CURRENT_TIMESTAMP))`
+		);
+		for (const m of restored) {
+			insert.run(
+				pid,
+				m.role === 'assistant' ? 'assistant' : 'user',
+				String(m.content ?? ''),
+				m.meta ? JSON.stringify(m.meta) : null,
+				m.model ?? null,
+				m.created_at ?? null
+			);
+		}
+		return { id: sid, title: target.title, message_count: restored.length };
+	});
+	return tx();
 }
 
 /**
